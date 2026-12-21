@@ -1,0 +1,10 @@
+# Confirm manager names against live managedFields before enabling any ownership match.
+rules:
+  - id: deployment-replicas-placeholder
+    kind: Deployment
+    fieldPath: spec.replicas
+    expectedManager: __REPLACE_ME__
+  - id: hpa-scale-placeholder
+    kind: HorizontalPodAutoscaler
+    fieldPath: spec.scaleTargetRef
+    expectedManager: __REPLACE_ME__

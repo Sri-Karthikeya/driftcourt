@@ -17,6 +17,7 @@ export class OperationStore {
     this.#db = new DatabaseSync(path);
     this.#db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
     this.#db.exec(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS run_snapshots (
         run_id TEXT PRIMARY KEY, snapshot_json TEXT NOT NULL, duration_json TEXT NOT NULL
       );
@@ -31,6 +32,12 @@ export class OperationStore {
         updated_at TEXT NOT NULL
       );
     `);
+    this.#db.prepare("INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(1,?)").run(new Date().toISOString());
+  }
+
+  schemaVersion(): number {
+    const row = this.#db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get() as { version: number | null };
+    return row.version ?? 0;
   }
 
   saveSnapshot(snapshot: RunSnapshot, duration: DurationState): void {

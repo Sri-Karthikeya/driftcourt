@@ -1,8 +1,18 @@
 {
   "name": "driftcourt",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Understand drift. Preserve approved hotfixes in Git. Never blindly adopt risky changes.",
+  "main": "dist/src/index.js",
+  "bin": {
+    "driftcourt": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE",
+    "docs/PREREQUISITES.md",
+    "docs/PRIVACY_AND_RETENTION.md"
+  ],
   "scripts": {
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
     "build": "tsc -p tsconfig.json",
@@ -15,7 +25,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/Sri-Karthikeya/driftcourt/issues"
   },
@@ -27,7 +37,10 @@
   "dependencies": {
     "@future-agi/omega-core": "^1.8.3",
     "@future-agi/omega-memory": "^1.8.3",
-    "@future-agi/omega-sdk": "^1.8.3"
+    "@future-agi/omega-sdk": "^1.8.3",
+    "@kubernetes/client-node": "^1.4.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
