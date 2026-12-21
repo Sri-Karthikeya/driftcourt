@@ -1,0 +1,36 @@
+{
+  "name": "driftcourt",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run clean && npm run build && node --test --test-concurrency=1 dist/test/*.test.js",
+    "test:recovery": "npm run clean && npm run build && node --test --test-concurrency=1 dist/test/recovery.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sri-Karthikeya/driftcourt.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Sri-Karthikeya/driftcourt/issues"
+  },
+  "homepage": "https://github.com/Sri-Karthikeya/driftcourt#readme",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "^1.8.3",
+    "@future-agi/omega-memory": "^1.8.3",
+    "@future-agi/omega-sdk": "^1.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

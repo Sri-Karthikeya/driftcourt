@@ -1,0 +1,126 @@
+# Phase 0 integration findings — DriftCourt
+
+**Captured:** 2026-12-20 (workspace inspection; official pages fetched the same date). **Scope:** Section 16 Phase 0 only. This is evidence and design, not application implementation or proof of runtime recovery.
+
+## Environment and repository
+
+- WSL2 Linux host: `Linux DESKTOP-R5K9MJH 6.6.87.2-microsoft-standard-WSL2 x86_64`. Exact Ubuntu release was not established; initial supported target remains Ubuntu 24.04 and Ubuntu 24.04 under WSL2 only.
+- Node `v22.24.0`; npm `10.9.9`; Git `2.43.0`; Tirion `0.5.0.983+a793bae22837`; Omega CLI `1.8.3`; GitHub CLI `2.103.3`.
+- `git status --short --branch`: `## No commits yet on main`; the plan files, `package.json`, `package-lock.json`, and existing `node_modules/` are untracked. There is no evidence of an owner-selected monitored repository, branch protection, or safe base-branch policy. Default design remains task-specific feature branches only, draft PR after checks, no base-branch writes/merge, but repository/branch protection requires owner confirmation before Phase 1 work that depends on it.
+- `package.json`: `driftcourt@1.0.0`, ESM; direct deps use caret ranges for Omega Core/SDK/Memory at `^1.8.3`; current lockfile v3 and `npm ls --depth=0 --json` resolve all three to 1.8.3. Existing test script is the initial placeholder that exits 1. No app build or test was run as Phase 0 is verification-only.
+- `gh auth status` returned an active GitHub account and listed scopes, but no credential value is retained here. No remote API write was attempted.
+
+## Omega: installed API evidence and durability comparison
+
+### Local evidence
+
+- Installed `@future-agi/omega-core` package is 1.8.3; package exports show the root and workflow/store subpaths. SDK and memory packages are each 1.8.3; SDK metadata declares Node `>=22.18.0`.
+- `node_modules/@future-agi/omega-core/dist/agent-flow.d.ts` declares `OmegaAgentFlow` with `run(input, options)` and `resume(input, options)`, and `createAgentFlow(options)`. Its comments call it checkpointable and say completed agents are not re-run on resume. This proves installed declarations only, not that the deployed configuration uses persistent storage, that checkpoint timing is crash-safe, or that in-flight effects are safe to repeat.
+- `dist/workflow-thread-checkpointer.d.ts` declares `createWorkflowCheckpointer({store, durability, ...})`. Its comments describe `sync` writes before the next round; `async` writes in order alongside the run; `exit` writes only at run end and explicitly leaves no mid-run recovery checkpoint. It names in-memory, file, SQLite, and custom stores. This is promising API evidence but not a durability guarantee for any backend/configuration until tested.
+- `dist/workflow-runs.d.ts` describes run records/checkpoints and a `WorkflowRunStore` with `save/get/list`; `saveIf` is conditional only where a store implements the atomic operation, with an explicitly non-atomic fallback otherwise. These signatures make backend atomicity/concurrency behavior a specific test requirement.
+- `dist/durable-task-journal-store.d.ts` defines `compute`, `activity`, and `memory_write` steps and `started/succeeded/failed/compensated` states, with idempotency-key replay for succeeded results; it lists in-memory, file, and SQLite journal stores. This is per-step journal evidence, not blanket exactly-once handling of arbitrary external effects.
+- Root declarations expose workflow stores, `createWorkflowCheckpointer`, and workflow-related surfaces. Presence/export is not proof that a chosen configuration is durable or crash-consistent. No direct import/compile/runtime recovery proof was done in Phase 0.
+- Omega CLI `--help` shows setup, auth status, provider and workflow/run commands, but broad CLI help does not establish project SDK API compatibility. No setup/login/provider mutation or scaffold was run.
+
+### Primitives compared (candidate map, not selection)
+
+| Primitive | Potential responsibility | Phase 0 conclusion / risk |
+|---|---|---|
+| Workflow run store + checkpoint/checkpointer | Stable workflow identity and graph/state restoration; primary candidate in the plan | Local 1.8.3 declarations provide `createWorkflowCheckpointer`, sync/async/exit durability modes, and in-memory/file/SQLite store names. Verify actual file/SQLite implementation, atomicity, concurrent resume claims, crash timing and completed/in-flight semantics in Phase 1. In-memory state is not disk durability; `exit` explicitly cannot recover a mid-run process stop. |
+| Durable task journal/epochs | Intent/replay/compensation for explicitly eligible repeated tool/effect steps | Local 1.8.3 journal type separates compute/activity/memory-write and replays succeeded idempotency keys. Not interchangeable with workflow checkpoints; test started/in-flight behavior, backend persistence, replay contract and compensation before use. Never assume arbitrary side effects are exactly-once. |
+| Runtime tool journal | Replay protection for eligible tool calls | Local checkpoint declarations say hosts must persist journal metadata and resume with the same journal/run/epoch/tenancy. Narrow to eligible calls; does not cover all external effects or replace the app ledger/outbox. |
+| Work queue / scheduler | Independently leased or scheduled work | Not a workflow checkpoint or an effect ledger. Use only if the concrete concurrency/scheduling need is verified and supported. |
+| Governed runtime/process harness | Process accounting, sandbox/tool governance, receipts/audit | Official guide explicitly states the host process is not resumed after host death; it cannot alone satisfy killed-process workflow recovery. It is not the workflow checkpoint substitute. |
+| DriftCourt application journal/outbox | Intent before external effect, durable completion ID, reconcile unknown outcomes against real world | Required alongside Omega persistence by the plan. Persist private operational state separately from sanitized public run/export artifacts. SQLite is the stated candidate, not an implemented or verified choice. |
+
+**Recovery design:** use Omega for workflow identity/checkpoint and restoration; a separate private application journal/outbox records external-effect intent before dispatch and inspects the real effect before retry. Restore the same Run ID, skip only completed safe steps, reconcile in-flight effects, preserve uncertainty as UNKNOWN/NEEDS_HUMAN, and never call a checkpoint exactly-once. A genuine installed Omega persistent store/checkpointer and real process-kill test are still required in Phase 1; if no supported mechanism meets the recovery criteria, stop rather than substitute hand-written JSON and claim Omega recovery.
+
+**Active-time design:** finite duration consumes active execution time only while DriftCourt is running/making progress; downtime pauses the remaining duration and is reported in UTC. Persist remaining time at bounded intervals and conservatively account for unrecorded crash time as downtime/uncertainty. Continuous mode persists until explicit stop. Exact timer, checkpoint and restart behavior remains unproved pending Phase 1.
+
+## Tirion: observed headless surface and safe permission-probe design
+
+### Local evidence
+
+- `tirion --version` reports `0.5.0.983+a793bae22837`.
+- `tirion help headless` says `--prompt` can use UTF-8 files; `--format jsonl` emits a versioned PromptWireEvent stream. It distinguishes access/access-profile (operation Allow/Ask/Deny policy) from `--prompt-permission-mode` behavior when no interactive UI exists. It explicitly warns `fail-on-ask` does not itself make the selected access policy stricter; it fails when that policy produces Ask.
+- `tirion help sessions` documents interactive sessions/service and session commands, but this does not establish headless result schema, CLI session resume semantics, timeout/cancellation guarantees, worker supervision, or durable task recovery.
+- Result JSON schema, result-file behavior, cancellation and safe unattended approvals were not proven. No task was launched and no Tirion config/auth/privacy setting was touched.
+
+### Probe design (not run)
+
+After owner approval and isolated scratch-worktree preparation, use only the exact flags printed by this installed help. First test denial with a disposable no-op task requesting a deliberately forbidden operation and confirm the request is denied/fails closed and captured. Then test a harmless, explicitly allowlisted file edit confined to one disposable file in a temp worktree; inspect exit/status, JSONL/result output, changed paths, and diff. Separately probe network, out-of-workspace, privileged, and unrelated-action denial with harmless attempts that cannot mutate real state. No credentials or cluster/cloud environment may be inherited or passed. Preserve logs with redaction. Do not infer `--format result-json`, `--result-file`, `--session-id`, `--resume-existing`, `--shell-sandbox`, or other options without confirming them in installed CLI help. If no safe unattended mode can be demonstrated, coding tasks stay BLOCKED/NEEDS_HUMAN.
+
+## SonarQube Cloud: plan, CI, and runtime API needs
+
+- No local scanner, Sonar project/account/plan, CI workflow, project key, token setup, quality-gate binding, or runtime result API was verified. The repo has no initial commit; no remote Sonar check or analysis was made.
+- Official SonarQube Cloud GitHub Actions documentation confirms the general CI scanner workflow, project identification configuration, secretless or `SONAR_TOKEN` authentication paths, and waiting/failing CI on quality-gate result. This is general guidance, not proof of this repository's plan, account, project eligibility, or project gate.
+- Official analysis-parameters documentation is generic and does not by itself establish runtime PR status access. Before runtime integration, verify account plan and public/private eligibility, PR/branch limits and base/head rules, exact project binding and unchanged gate, API endpoints/scopes/response schema for fetching PR analysis/gate, and how absent, pending, failed, stale, or errored responses map to NOT_COMPUTED/blocked (never pass by default). CI token and local runtime read-only token must remain separate.
+- Current evidence does not resolve the owner's monitored repository or Sonar project. H3 human setup remains pending until the account/project is selected. No credentials requested or handled.
+
+## Threat model (Phase 0)
+
+Assets: private checkpoints, raw cluster/evidence and coding-worker output, credentials, repository contents/base branch, GitHub PR state, notification/report data, integrity of audit and run records. Trust boundaries: host/WSL and filesystem; Omega persistence/runtime; Tirion worker and its environment; monitored Git remote/GitHub; Sonar Cloud; Kubernetes (read-only collection); optional provider/channel services.
+
+Threats: secrets exposed through prompts/logs/environment or public artifacts; untrusted worker/provider output causing out-of-scope file or network actions; confused deputy/base-branch write or merge; replay/duplicate external effects after crash; tampered or partial checkpoints/ledger; stale/incomplete observation reported as CLEAN; private state accidentally committed/exported; cost runaway; process/network privilege escalation.
+
+Controls required by plan: private raw state under `~/.driftcourt`; sanitized opt-in repository export only; explicit worker environment allowlist and isolated task worktree; least-privilege access with fail-closed deny/ask behavior; no Kubernetes/cloud credentials to Tirion; read-only cluster path; feature branch and draft PR only; external-effect intent/outbox plus inspection before retry; redaction; finite timeouts/retry/cost bounds; unknown state stays UNKNOWN/NEEDS_HUMAN. Remaining assumptions: OS/file permissions, WSL recovery, encryption/backup/retention, actual Tirion sandbox/permission implementation, and remote API permissions have not been verified.
+
+## Storage, outbox, and privacy boundary
+
+- Private durable state: `~/.driftcourt` (workflow checkpoints, app operation ledger/outbox, raw evidence, task/session metadata, local capability results, local secrets by reference only). Apply restrictive OS permissions; exact encryption, backup, and retention are owner decisions still open.
+- Repository/public boundary: only deliberately sanitized run logs/reports may be exported to the repository; default is opt-in. Never include raw evidence, credentials, private checkpoints, unredacted worker output, or tokens in Git.
+- Outbox protocol from plan: before each external effect, record idempotency key, effect type, parameter hash and INTENDED state; after success store external ID and DONE. On restart inspect actual external state before retry; ambiguous effect remains UNKNOWN/NEEDS_HUMAN. Omega workflow checkpoint does not replace this journal.
+
+## Consolidated decisions and blockers
+
+Defaults carried forward: Ubuntu 24.04 + WSL2 only; npm + lockfile; preserve current Tirion auth/model and do not edit its settings; deterministic-first RUDRA/no paid provider requirement; task-specific feature branches and draft PR/no merge; stable internal IDs; finite active time pauses during downtime plus continuous-until-stop; same Run ID and reconcile unknown effects; private state with opt-in sanitized export; written brief + three voice notes; Discord/Telegram first.
+
+Explicit owner answers still required by Section 21:
+1. Typical monitored repository (also determines matching Sonar project and branch protection).
+2. Exact retention/backup/encryption policy for private checkpoints, raw coding output, and run records.
+3. Which sanitized run logs/reports may be published; default is opt-in export only.
+
+Technical MUST-VERIFY before implementation: exact installed Omega 1.8.3 workflow/handoff/store/checkpointer/scheduler exports and persistence/replay/crash semantics; Tirion complete headless result schema, permissions, session/resume/cancel/timeout and safe unattended operation; Sonar account plan/PR eligibility/gate/API; clean installation/recovery and 8 GB/WSL behavior; actual runtime and package distribution metadata; costs/limits for any chosen provider or later TTS/channels. These are recorded as unknowns, not accepted assumptions.
+
+## Evidence log
+
+### Local commands / evidence
+
+- `uname -a`; `node --version`; `npm --version`; `git --version`; `tirion --version`; `omega --version`; `gh --version`.
+- `tirion help headless`; `tirion help sessions`; `omega help --all` (read-only help; no auth/config mutations).
+- `npm ls --depth=0 --json`; read `package.json`, `package-lock.json`, installed Omega package metadata, and `node_modules/@future-agi/omega-core/dist/agent-flow.d.ts` / `dist/index.d.ts`.
+- `git status --short --branch`; `gh auth status` (status only; credential value intentionally not saved).
+
+### Official remote documentation (general claims only)
+
+- Omega governed runtime: https://docs.futureagi.com/docs/omega/concepts/governed-runtime — says process/runtime state can be persisted with rootDir, but also that a host-killed process is not resumed. Does not prove the installed local workflow checkpoint integration.
+- SonarQube Cloud GitHub Actions: https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/ci-based-analysis/github-actions-for-sonarcloud — confirms general CI integration and token/quality-gate wait guidance; not this project's account eligibility.
+- SonarQube Cloud analysis parameters: https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/analysis-parameters — general analysis setup only.
+- Sonar docs routes for proposed quality-gate and PR-analysis pages returned 404 during fetch; no claims rely on those failed pages. Re-check current official links and version alignment before Phase 1/5.
+
+## Phase 0 exit assessment
+
+- **Deliverables:** environment/repository inventory, package versions, exact local declaration/help evidence, durability primitive comparison, Tirion schema/probe design, Sonar integration needs, threat model, state/outbox and time semantics, supported OS policy, decision register — documented above. `docs/PREREQUISITES.md` records prerequisite classes and H1-H5 steps.
+- **Choices resolved or explicit blockers:** defaults are consolidated; three owner questions and the technical MUST-VERIFY items are explicit blockers/unknowns. No unsupported technical claim is presented as verified.
+- **Phase 1 authorization at Phase 0 close:** pending. The owner subsequently approved Phase 1 on 2026-12-21; that approval does not authorize Phase 2.
+
+## Phase 1 implementation and evidence (2026-12-21)
+
+Implemented only the minimum Phase 1 foundation:
+
+- Strict TypeScript 5.9.3 project build (`npm run build`) and built-in Node test runner; direct dependencies remain Omega 1.8.3. `@types/node` 22.20.8 and TypeScript 5.9.3 metadata declare Node >=14.17 for the compiler; Omega SDK declares >=22.18. Environment tested was Node 22.24.0.
+- Stable custom step IDs `observer`, `investigator`, `steward` (GARUDA → RUDRA → KESHAVA), explicit versioned JSON handoff payloads, deterministic fixture-only operations, and a real installed Omega 1.8.3 workflow graph.
+- Persistent Omega `FileWorkflowRunStore` with `createWorkflowCheckpointer({ durability: "sync" })`, stable thread ID, and a private-operation SQLite journal/outbox using WAL and `synchronous=FULL`. The app outbox persists INTENDED before deterministic work and DONE with result; keys and payload hashes detect conflicts and provide idempotent local reconciliation.
+- Immutable run/name/config/duration snapshot, positive finite duration parsing, and a continuous mode represented without an end deadline. Checkpoint timestamps account for finite active time; resume time is added as conservatively estimated downtime without reducing remaining active time.
+
+**Executed verification:** `npm test` (2026-12-21): TypeScript compile passed; 8 tests passed, 0 failed, 0 skipped. `node --experimental-test-coverage --test --test-concurrency=1 dist/test/*.test.js`: 8 tests passed; 93.65% line, 74.83% branch, and 95.59% function coverage across the Phase 1 output (each source file exceeded 80% line coverage). Real recovery tests spawned Node child processes using the installed Omega packages and local temporary SQLite/file stores. Each worker was SIGKILLed while in-flight inside observer, investigator, or steward (after persisting the operation intent), then restarted with the same DriftCourt Run ID and same local fixture. All three runs completed with the expected typed chain. Each SQLite outbox ended with exactly three DONE rows; attempt counts were 2 only for the killed in-flight step and 1 for the other completed steps. Stored name/duration snapshot survived restart; finite remaining time stayed positive and observed downtime increased. A completed run was also invoked again and returned its stored result without rerunning the three outbox operations (all attempt counts remained 1).
+
+**Limitations/unfinished at this gate:**
+
+- This proves the minimal workflow and fixture path on Node 22.24.0 / Omega 1.8.3 only. No claim is made for Node 22.18.0, Ubuntu clean install, WSL host restart, encryption, or retention/backup policy.
+- Node 22.24 emits its experimental `node:sqlite` warning. Omega emitted `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` in the completed-run path: workflow checkpoints persist, while Phase 1's app outbox handles the deterministic step replay/reconciliation. No arbitrary external side effect was executed; production external-effect recovery is not proven.
+- The three steps are deterministic local fixture logic; no Kubernetes, Git, provider, Tirion, GitHub, Sonar, report, or notification integration was attempted. KESHAVA deliberately returns BLOCKED for any differing fixture and makes no repository changes.
+- The active-time model accounts between persisted checkpoint events and labels restart gap as conservative downtime; it is not a fully calibrated wall-clock/progress scheduler. Continuous mode is covered by clock-state tests, not an unattended-duration run.
+- Phase 0 owner decisions remain unresolved: monitored repository/Sonar project, private-state retention/backup/encryption, and public sanitized-export policy. They were not guessed or changed. Phase 2 has not started.
+
+**Phase 1 exit assessment:** genuine Omega storage/checkpointing and actual SIGKILL/restart passed for all three in-flight steps; the stable DriftCourt Run ID, completed-step skip evidence, local outbox reconciliation, typed handoffs, snapshots, finite/continuous clock behavior, and test output are recorded above. Proceed no further without owner approval at the Phase 1 gate.

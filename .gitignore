@@ -1,0 +1,5 @@
+node_modules/
+dist/
+coverage/
+.driftcourt/
+/DRIFTCOURT_BUILD_PLAN.md
