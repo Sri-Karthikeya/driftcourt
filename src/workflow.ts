@@ -31,7 +31,7 @@ export interface RunResult {
   readonly duration: ReturnType<typeof createDurationState>;
 }
 
-function makeTools(options: Pick<DurableRunnerOptions, "store" | "crashAt" | "crashMarker">): readonly ToolDefinition<JsonObject, JsonValue>[] {
+function makeTools(options: Pick<DurableRunnerOptions, "store" | "crashAt" | "crashAfterDoneAt" | "crashMarker">): readonly ToolDefinition<JsonObject, JsonValue>[] {
   const steps = [
     defineStepTool("driftcourt_observer", "observer", (input) => garuda(validateRunInput(input))),
     defineStepTool("driftcourt_investigator", "investigator", (input) => rudra(input)),
@@ -53,6 +53,7 @@ function makeTools(options: Pick<DurableRunnerOptions, "store" | "crashAt" | "cr
       if (options.crashAt === step.id && options.crashMarker) await crashPoint(options.crashMarker);
       const result = step.run(typed);
       options.store.complete(key, payloadHash, result, new Date().toISOString());
+      if (options.crashAfterDoneAt === step.id && options.crashMarker) await crashPoint(options.crashMarker);
       return result as unknown as JsonValue;
     },
   }));
@@ -95,6 +96,7 @@ export interface DurableRunnerOptions {
   readonly dataDir: string;
   readonly store: OperationStore;
   readonly crashAt?: StepId;
+  readonly crashAfterDoneAt?: StepId;
   readonly crashMarker?: string;
   readonly now?: () => number;
 }
@@ -105,12 +107,16 @@ function unwrapToolContent(value: unknown): unknown {
 }
 
 export async function runDurableWorkflow(input: RunInput, snapshot: RunSnapshot, options: DurableRunnerOptions): Promise<RunResult> {
+  if (input.runId !== snapshot.runId) {
+    throw new Error(`run ID mismatch: input ${input.runId} does not match snapshot ${snapshot.runId}`);
+  }
   const now = options.now ?? Date.now;
   const workflowStore = new FileWorkflowRunStore(`${options.dataDir}/omega-runs.json`);
   const checkpointer = createWorkflowCheckpointer({ store: workflowStore, durability: "sync" });
-  const toolOptions: Pick<DurableRunnerOptions, "store" | "crashAt" | "crashMarker"> = {
+  const toolOptions: Pick<DurableRunnerOptions, "store" | "crashAt" | "crashAfterDoneAt" | "crashMarker"> = {
     store: options.store,
     ...(options.crashAt ? { crashAt: options.crashAt } : {}),
+    ...(options.crashAfterDoneAt ? { crashAfterDoneAt: options.crashAfterDoneAt } : {}),
     ...(options.crashMarker ? { crashMarker: options.crashMarker } : {}),
   };
   const harness = createOmega({ tools: makeTools(toolOptions) });

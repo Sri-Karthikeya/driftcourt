@@ -13,6 +13,10 @@ test("real installed Omega 1.8.3 executes three ordered steps and resumes a comp
   try {
     const input = { runId: "workflow-test", fixture: { desiredRevision: "a", observedRevision: "b" } };
     const snapshot = createSnapshot({ runId: input.runId, createdAt: "2026-01-01T00:00:00.000Z", duration: { kind: "finite", durationMs: 60_000 } });
+    await assert.rejects(
+      runDurableWorkflow(input, { ...snapshot, runId: "different-run" }, { dataDir, store, now: () => 100_000 }),
+      /run ID mismatch/,
+    );
     const first = await runDurableWorkflow(input, snapshot, { dataDir, store, now: () => 100_000 });
     const second = await runDurableWorkflow(input, snapshot, { dataDir, store, now: () => 100_500 });
     assert.deepEqual(first.stepIds, ["observer", "investigator", "steward"]);

@@ -9,6 +9,53 @@ import { join } from "node:path";
 import { OperationStore } from "../src/store.js";
 import { FileWorkflowRunStore } from "@future-agi/omega-core";
 
+test("SIGKILL after SQLite DONE but before Omega completion reuses the stored result", { timeout: 30_000 }, async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "driftcourt-done-window-"));
+  const marker = join(dataDir, "done.marker");
+  const runId = "done-before-omega";
+  const env = { ...process.env, DRIFTCOURT_DATA_DIR: dataDir, DRIFTCOURT_RUN_ID: runId, DRIFTCOURT_CRASH_AFTER_DONE_AT: "observer", DRIFTCOURT_CRASH_MARKER: marker };
+  const child = spawn(process.execPath, [join(process.cwd(), "dist/test/fixture-worker.js")], { env, stdio: "ignore" });
+  try {
+    await waitForFile(marker, child);
+    child.kill("SIGKILL");
+    const killed = await new Promise<{ signal: NodeJS.Signals | null }>((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", (_code, signal) => resolve({ signal }));
+    });
+    assert.equal(killed.signal, "SIGKILL");
+    const before = new OperationStore(join(dataDir, "state.sqlite"));
+    try {
+      const row = before.operations(runId).find((item) => item.stepId === "observer");
+      assert.equal(row?.state, "DONE");
+      assert.equal(row?.attemptCount, 1);
+    } finally { before.close(); }
+    const restarted = spawn(process.execPath, [join(process.cwd(), "dist/test/fixture-worker.js")], {
+      env: { ...env, DRIFTCOURT_CRASH_AFTER_DONE_AT: "" }, stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    restarted.stdout?.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
+    restarted.stderr?.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+    const exit = await new Promise<{ code: number | null }>((resolve, reject) => {
+      restarted.once("error", reject);
+      restarted.once("close", (code) => resolve({ code }));
+    });
+    assert.equal(exit.code, 0, stderr);
+    assert.equal(JSON.parse(stdout.trim()).runId, runId);
+    const after = new OperationStore(join(dataDir, "state.sqlite"));
+    try {
+      assert.equal(after.operations(runId).find((item) => item.stepId === "observer")?.attemptCount, 2, "the DONE row is looked up again, but its stored result must be returned");
+      assert.ok(after.operations(runId).every((item) => item.state === "DONE"));
+      assert.deepEqual(after.operations(runId).find((item) => item.stepId === "observer")?.result, {
+        protocol: "driftcourt/evidence/v1", runId, desiredRevision: "local-desired", observedRevision: "local-observed", differs: true,
+      });
+    } finally { after.close(); }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
 test("SIGKILL during each real Omega agent step restores the same run and reconciles its in-flight outbox row", { timeout: 60_000 }, async (t) => {
   for (const step of ["observer", "investigator", "steward"] as const) {
     await t.test(`kill/restart during ${step}`, { timeout: 20_000 }, async () => {
@@ -49,7 +96,12 @@ test("SIGKILL during each real Omega agent step restores the same run and reconc
         };
         assert.equal(result.runId, runId);
         assert.ok(result.omegaRunId.length > 0);
-        if (savedOmegaRun) assert.equal(result.omegaRunId, savedOmegaRun.id);
+        if (step !== "observer") {
+          assert.ok(savedOmegaRun, "pre-crash Omega run record must be persisted after the first completed Omega step");
+          assert.equal(result.omegaRunId, savedOmegaRun.id, "restart must restore the same Omega run identity");
+        } else {
+          assert.ok(result.omegaRunId.length > 0);
+        }
         assert.deepEqual(result.stepIds, ["observer", "investigator", "steward"]);
         assert.equal(result.output.status, "BLOCKED");
         assert.ok(result.duration.remainingActiveMs !== null && result.duration.remainingActiveMs > 0);

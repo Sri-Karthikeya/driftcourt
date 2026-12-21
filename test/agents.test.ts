@@ -14,6 +14,8 @@ test("GARUDA → RUDRA → KESHAVA uses validated versioned typed payloads", () 
   assert.equal(outcome.status, "BLOCKED");
   assert.equal(outcome.runId, "local-run");
   assert.throws(() => rudra({ protocol: "wrong" }), /GARUDA handoff/);
+  assert.throws(() => keshava({ ...verdict, evidence: { ...evidence, runId: "other-run" } }), /RUDRA handoff/);
+  assert.throws(() => rudra({ ...evidence, differs: "yes" }), /GARUDA handoff/);
 });
 
 test("duration parser accepts finite positive values and rejects malformed, zero, infinity and overflow", () => {

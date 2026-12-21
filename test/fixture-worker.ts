@@ -7,6 +7,7 @@ import { runDurableWorkflow } from "../src/workflow.js";
 const dataDir = process.env.DRIFTCOURT_DATA_DIR;
 const runId = process.env.DRIFTCOURT_RUN_ID;
 const crashAt = process.env.DRIFTCOURT_CRASH_AT as "observer" | "investigator" | "steward" | undefined;
+const crashAfterDoneAt = process.env.DRIFTCOURT_CRASH_AFTER_DONE_AT as "observer" | "investigator" | "steward" | undefined;
 const crashMarker = process.env.DRIFTCOURT_CRASH_MARKER;
 if (!dataDir || !runId) throw new Error("worker requires local data dir and run ID");
 await mkdir(dataDir, { recursive: true, mode: 0o700 });
@@ -18,6 +19,7 @@ try {
     dataDir,
     store,
     ...(crashAt ? { crashAt } : {}),
+    ...(crashAfterDoneAt ? { crashAfterDoneAt } : {}),
     ...(crashMarker ? { crashMarker } : {}),
   });
   console.log(JSON.stringify({ runId: result.runId, omegaRunId: result.omegaRunId, stepIds: result.stepIds, output: result.output, duration: result.duration }));
