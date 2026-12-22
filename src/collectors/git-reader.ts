@@ -13,6 +13,7 @@ export interface GitSnapshot {
   readonly commitSha: string;
   readonly recentCommits: readonly Readonly<{ sha: string; subject: string }>[];
   readonly resources: readonly KubernetesResource[];
+  readonly sourceFilesByResource: Readonly<Record<string, readonly string[]>>;
   readonly warnings: readonly string[];
 }
 export interface GitReaderInput { readonly repository: string; readonly branch: string; readonly manifestPath: string }
@@ -38,6 +39,7 @@ export async function readGitSnapshot(input: GitReaderInput): Promise<GitSnapsho
   const files = (await git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", input.manifestPath]))
     .split("\0").filter(Boolean).sort();
   const resources: KubernetesResource[] = [];
+  const sourceFilesByResource = new Map<string, string[]>();
   const warnings: string[] = [];
   for (const file of files) {
     const absolute = resolve(root, file);
@@ -69,9 +71,11 @@ export async function readGitSnapshot(input: GitReaderInput): Promise<GitSnapsho
       if (parsed.kind === "Secret") continue;
       if (!parsed.metadata.namespace) throw new Error(`namespaced resource ${parsed.kind}/${parsed.metadata.name} must specify metadata.namespace`);
       resources.push(parsed);
+      const key = `${parsed.apiVersion}|${parsed.kind}|${parsed.metadata.namespace ?? ""}|${parsed.metadata.name}`;
+      sourceFilesByResource.set(key, [...(sourceFilesByResource.get(key) ?? []), file]);
     }
   }
-  return { repository: root, branch: actualBranch, commitSha, recentCommits, resources, warnings };
+  return { repository: root, branch: actualBranch, commitSha, recentCommits, resources, sourceFilesByResource: Object.fromEntries(sourceFilesByResource), warnings };
 }
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {

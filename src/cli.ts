@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DEFAULT_CONFIG, applyAgentName, loadConfig } from "./config.js";
+import { DEFAULT_CONFIG, applyAgentName, loadConfig, setInvestigatorProfile } from "./config.js";
 import { discover, initialize, inspectEnvironment } from "./doctor.js";
 import { ensurePrivateDir } from "./security.js";
 import { parseDuration } from "./duration.js";
@@ -51,6 +51,11 @@ try {
       await writeFile(path, next, { mode: 0o600 });
       console.log(`${id} renamed to ${updated.agents[id]}`);
     } else throw new Error("usage: driftcourt agents list | rename <id> <display-name>");
+  } else if (command === "providers") {
+    if (args[0] !== "set" || args[1] !== "investigator" || args.length !== 3) throw new Error("usage: driftcourt providers set investigator <profile-id>");
+    const config = await loadConfig();
+    const path = await setInvestigatorProfile(args[2] ?? "", config.dataDir);
+    console.log(`investigator reasoning profile set to ${args[2]} (${path})`);
   } else if (command === "coding-agent" && args[0] === "check") {
     const config = await loadConfig();
     const result = await discover(config.codingAgent.tirion.bin, ["--version"]);
@@ -83,5 +88,5 @@ try {
   process.exitCode = 1;
 }
 function printHelp(): void {
-  console.log("DriftCourt\n  init [--data-dir PATH]\n  doctor\n  preflight\n  agents list | rename <observer|investigator|steward> <name>\n  coding-agent check\n  start (--duration VALUE | --continuous) [--observer-name NAME] [--investigator-name NAME] [--steward-name NAME]");
+  console.log("DriftCourt\n  init [--data-dir PATH]\n  doctor\n  preflight\n  agents list | rename <observer|investigator|steward> <name>\n  providers set investigator <profile-id>\n  coding-agent check\n  start (--duration VALUE | --continuous) [--observer-name NAME] [--investigator-name NAME] [--steward-name NAME]");
 }

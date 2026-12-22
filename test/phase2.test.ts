@@ -124,6 +124,12 @@ test("packaged CLI exposes help and validates start duration selection without s
     assert.equal(rename.code, 0, rename.out);
     const afterRename = await run(["agents", "list"]);
     assert.match(afterRename.out, /investigator: Analyst/);
+    const setProfile = await run(["providers", "set", "investigator", "reasoning-default"]);
+    assert.equal(setProfile.code, 0, setProfile.out);
+    assert.match(setProfile.out, /reasoning profile set/);
+    const rejectProfile = await run(["providers", "set", "investigator", "bad\/profile"]);
+    assert.equal(rejectProfile.code, 1);
+    assert.match(rejectProfile.out, /profile id/);
     const badModes = await run(["start"]);
     assert.equal(badModes.code, 1);
     assert.match(badModes.out, /requires exactly one/);

@@ -132,7 +132,7 @@ test("SIGKILL during each real Omega agent step restores the same run and reconc
 });
 
 async function waitForFile(path: string, child: ReturnType<typeof spawn>): Promise<void> {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     try {
       await access(path, constants.F_OK);

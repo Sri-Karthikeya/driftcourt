@@ -11,7 +11,9 @@
     "README.md",
     "LICENSE",
     "docs/PREREQUISITES.md",
-    "docs/PRIVACY_AND_RETENTION.md"
+    "docs/PRIVACY_AND_RETENTION.md",
+    "docs/POLICY.md",
+    "config/default-policy.yaml"
   ],
   "scripts": {
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",

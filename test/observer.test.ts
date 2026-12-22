@@ -153,6 +153,7 @@ test("observer persists clean and drift scans with stable finding identity and i
     const drift2 = await fixture.observer.scan(fixture.input, new Date("2026-01-01T00:02:00Z"));
     assert.equal(drift1.observation.status, "DRIFT");
     assert.equal(drift1.findings[0]?.fieldPath, "spec.replicas");
+    assert.equal(drift1.findings[0]?.manifestFile, "k8s/resource.yaml");
     assert.equal(drift1.findings[0]?.findingId, drift2.findings[0]?.findingId);
     assert.equal(drift2.findings[0]?.occurrences, 2);
     assert.equal(drift2.findings[0]?.version, 1);

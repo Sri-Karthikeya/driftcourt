@@ -1,14 +1,18 @@
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { readFile } from "node:fs/promises";
-import { parse as parseYaml } from "yaml";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 
 const name = z.string().trim().min(2).max(24).regex(/^[\p{L}\p{N} -]+$/u);
 const schema = z.object({
   dataDir: z.string().min(1),
   agents: z.object({ observer: name, investigator: name, steward: name }),
-  providers: z.object({ profiles: z.record(z.string(), z.object({ adapter: z.string().min(1), route: z.string().optional(), timeoutMs: z.number().int().positive().default(60_000), retries: z.number().int().min(0).max(5).default(1) })).default({}), fallbacks: z.array(z.string()).default([]) }).default({ profiles: {}, fallbacks: [] }),
+  providers: z.object({
+    profiles: z.record(z.string(), z.object({ adapter: z.string().min(1), route: z.string().optional(), timeoutMs: z.number().int().positive().default(60_000), retries: z.number().int().min(0).max(5).default(1) })).default({}),
+    fallbacks: z.array(z.string()).default([]),
+    investigatorProfile: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._-]+$/).default("reasoning-default"),
+  }).default({ profiles: {}, fallbacks: [], investigatorProfile: "reasoning-default" }),
   codingAgent: z.object({ adapter: z.literal("tirion").default("tirion"), tirion: z.object({ bin: z.string().default("tirion"), timeoutSec: z.number().int().positive().max(86_400).default(900) }).default({ bin: "tirion", timeoutSec: 900 }) }).default({ adapter: "tirion", tirion: { bin: "tirion", timeoutSec: 900 } }),
 }).superRefine((config, ctx) => {
   const folded = Object.values(config.agents).map((value) => value.toLocaleLowerCase("en-US"));
@@ -19,7 +23,7 @@ export type DriftCourtConfig = z.infer<typeof schema>;
 export const DEFAULT_CONFIG: DriftCourtConfig = {
   dataDir: join(homedir(), ".driftcourt"),
   agents: { observer: "GARUDA", investigator: "RUDRA", steward: "KESHAVA" },
-  providers: { profiles: {}, fallbacks: [] },
+  providers: { profiles: {}, fallbacks: [], investigatorProfile: "reasoning-default" },
   codingAgent: { adapter: "tirion", tirion: { bin: "tirion", timeoutSec: 900 } },
 };
 
@@ -58,6 +62,25 @@ function deepMerge(base: Record<string, unknown>, next: Record<string, unknown>)
       ? deepMerge(previous as Record<string, unknown>, value as Record<string, unknown>) : value;
   }
   return out;
+}
+
+export async function setInvestigatorProfile(profileId: string, dataDir = DEFAULT_CONFIG.dataDir): Promise<string> {
+  const checked = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._-]+$/).safeParse(profileId);
+  if (!checked.success) throw new Error("reasoning profile id must contain only letters, numbers, dot, underscore or hyphen");
+  const directory = resolve(dataDir);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await chmod(directory, 0o700);
+  const path = join(directory, "config.yaml");
+  const original = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return ""; throw error; });
+  const parsed: unknown = original ? parseYaml(original) : {};
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("config root must be a YAML mapping");
+  const root = parsed as Record<string, unknown>;
+  const existingProviders = root.providers;
+  if (existingProviders !== undefined && (typeof existingProviders !== "object" || existingProviders === null || Array.isArray(existingProviders))) throw new Error("providers config must be a YAML mapping");
+  root.providers = { ...(existingProviders as Record<string, unknown> | undefined), investigatorProfile: checked.data };
+  await writeFile(path, stringifyYaml(root), { mode: 0o600 });
+  await chmod(path, 0o600);
+  return path;
 }
 
 export function applyAgentName(config: DriftCourtConfig, id: "observer" | "investigator" | "steward", displayName: string): DriftCourtConfig {

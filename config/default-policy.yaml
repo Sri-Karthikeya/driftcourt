@@ -1,0 +1,22 @@
+# Safety defaults are conservative starting points, not universal truths. Customize with owner-reviewed exceptions.
+version: 1
+adoptableFieldPaths:
+  - spec.replicas
+  - spec.template.spec.containers[*].image
+  - spec.template.spec.containers[*].resources.requests.*
+  - spec.template.spec.containers[*].resources.limits.*
+rules:
+  disallowPrivileged: true
+  requireRunAsNonRoot: true
+  disallowHostPath: true
+  disallowHostNetwork: true
+  disallowHostPID: true
+  allowedCapabilities: []
+  disallowNodePort: true
+  disallowLoadBalancer: true
+  blockSecretLikeValues: true
+  requireImageTag: true
+  requireResourceLimits: true
+  requireReadinessOrLivenessProbe: true
+exceptions: []
+adoptionRules: []

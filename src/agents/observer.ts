@@ -205,7 +205,10 @@ function toFinding(delta: ResourceDelta, runId: string, observedAt: string, clus
   return {
     identityKey, findingId, runId, observedAt, clusterId: cluster.clusterId,
     kind: delta.kind, namespace: delta.namespace, name: delta.name, fieldPath: delta.fieldPath,
-    changeClass: delta.changeClass, desiredHash: delta.desiredHash, liveHash: delta.liveHash,
+    changeClass: delta.changeClass,
+    ...(git.sourceFilesByResource[key]?.length === 1 ? { manifestFile: git.sourceFilesByResource[key]?.[0] } : {}),
+    desiredHash: delta.desiredHash, liveHash: delta.liveHash,
+    policyHints: { secretLikeValue: secretLikeValue(delta.desiredValue) || secretLikeValue(delta.liveValue) },
     desiredRedacted: redactField(delta.desiredValue, delta.fieldPath, delta.kind, redact),
     liveRedacted: redactField(delta.liveValue, delta.fieldPath, delta.kind, redact),
     managedFields: observedManagers(evidenceResource),
@@ -215,6 +218,12 @@ function toFinding(delta: ResourceDelta, runId: string, observedAt: string, clus
     health: { status: health?.status ?? "UNKNOWN", ...(health?.latencyMs === undefined ? {} : { latencyMs: health.latencyMs }) },
     policyResults: [],
   };
+}
+function secretLikeValue(value: unknown): boolean {
+  if (typeof value === "string") return /(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._~+/-]{12,}|(?:password|secret|token|api[_-]?key)\s*[:=]\s*\S+)/i.test(value);
+  if (Array.isArray(value)) return value.some(secretLikeValue);
+  if (typeof value === "object" && value !== null) return Object.entries(value).some(([key, entry]) => /(?:password|secret|token|credential|private.?key|authorization)/i.test(key) || secretLikeValue(entry));
+  return false;
 }
 function redactField(value: unknown, fieldPath: string, kind: string, redact: (value: unknown) => string): unknown {
   if (value === undefined) return "[MISSING]";

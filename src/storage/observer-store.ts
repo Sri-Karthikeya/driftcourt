@@ -28,8 +28,10 @@ export interface FindingCandidate {
   readonly name: string;
   readonly fieldPath: string;
   readonly changeClass: "FIELD" | "MISSING_LIVE" | "UNMANAGED_LIVE";
+  readonly manifestFile?: string;
   readonly desiredHash: string;
   readonly liveHash: string;
+  readonly policyHints?: Readonly<{ secretLikeValue?: boolean }>;
   readonly desiredRedacted?: unknown;
   readonly liveRedacted?: unknown;
   readonly managedFields: readonly Readonly<{ manager: string; operation: string; time?: string; subresource?: string }>[];
@@ -134,7 +136,7 @@ export interface EvidenceEntry {
   readonly seq: number;
   readonly ts: string;
   readonly runId: string;
-  readonly agent: "observer";
+  readonly agent: "observer" | "investigator";
   readonly kind: string;
   readonly data: unknown;
   readonly prevHash: string | null;
@@ -142,8 +144,10 @@ export interface EvidenceEntry {
 }
 export class HashChainEvidenceLog {
   readonly #path: string;
+  readonly #agent: EvidenceEntry["agent"];
   #tail: Promise<void> = Promise.resolve();
-  constructor(path: string) {
+  constructor(path: string, agent: EvidenceEntry["agent"] = "observer") {
+    this.#agent = agent;
     if (!isAbsolute(path)) throw new TypeError("evidence log path must be absolute");
     this.#path = resolve(path);
     mkdirSync(dirname(this.#path), { recursive: true, mode: 0o700 });
@@ -167,7 +171,7 @@ export class HashChainEvidenceLog {
       seq = last.seq + 1;
       prevHash = last.hash;
     }
-    const body = { seq, ts, runId, agent: "observer" as const, kind, data, prevHash };
+    const body = { seq, ts, runId, agent: this.#agent, kind, data, prevHash };
     const entry: EvidenceEntry = { ...body, hash: hashEvidence(body) };
     await appendFile(this.#path, `${JSON.stringify(entry)}\n`, { encoding: "utf8", mode: 0o600 });
     await chmod(this.#path, 0o600);
@@ -204,5 +208,5 @@ function stableJson(value: unknown): string {
 function isEvidenceEntry(value: unknown): value is EvidenceEntry {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const entry = value as Record<string, unknown>;
-  return Number.isSafeInteger(entry.seq) && typeof entry.ts === "string" && typeof entry.runId === "string" && entry.agent === "observer" && typeof entry.kind === "string" && (typeof entry.prevHash === "string" || entry.prevHash === null) && typeof entry.hash === "string";
+  return Number.isSafeInteger(entry.seq) && typeof entry.ts === "string" && typeof entry.runId === "string" && (entry.agent === "observer" || entry.agent === "investigator") && typeof entry.kind === "string" && (typeof entry.prevHash === "string" || entry.prevHash === null) && typeof entry.hash === "string";
 }
