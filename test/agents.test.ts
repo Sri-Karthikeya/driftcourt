@@ -38,3 +38,20 @@ test("finite active time pauses across downtime; continuous duration stays unbou
   const continuous = createSnapshot({ runId: "continuous", duration: { kind: "continuous" }, createdAt: new Date(0).toISOString() });
   assert.equal(createDurationState(continuous, 1).remainingActiveMs, null);
 });
+
+test("clock rollback on resume is recorded without charging uncertain time as active", () => {
+  const snapshot = createSnapshot({ runId: "clock-rollback", duration: { kind: "finite", durationMs: 10_000 }, createdAt: new Date(0).toISOString() });
+  const started = createDurationState(snapshot, 10_000);
+  const checkpointed = checkpointDuration(started, 12_000);
+  const resumed = resumeDuration(checkpointed, 11_000);
+  assert.equal(resumed.remainingActiveMs, 8_000);
+  assert.equal(resumed.lastCheckpointAtMs, 12_000);
+  assert.equal(resumed.totalObservedDowntimeMs, 1);
+  assert.equal(resumed.clockRollbackDetected, true);
+  const stillBehind = checkpointDuration(resumed, 11_500);
+  assert.equal(stillBehind.remainingActiveMs, 8_000);
+  assert.equal(stillBehind.lastCheckpointAtMs, 12_000);
+  assert.equal(stillBehind.clockRollbackDetected, true);
+  const caughtUp = checkpointDuration(stillBehind, 13_000);
+  assert.equal(caughtUp.remainingActiveMs, 7_000);
+});

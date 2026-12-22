@@ -31,6 +31,10 @@ test("rejects no-op, forbidden, traversal, and absolute changed paths", async ()
     assert.match(traversal.errors[0] ?? "", /unsafe changed path/);
     const absolute = await validateTaskChanges(root, ["web.yaml"], [join(root, "web.yaml")]);
     assert.match(absolute.errors[0] ?? "", /unsafe changed path/);
+    const controlCharacter = await validateTaskChanges(root, ["web.yaml"], ["web.yaml\n"]);
+    assert.match(controlCharacter.errors[0] ?? "", /unsafe changed path/);
+    const unsafeAllowlist = await validateTaskChanges(root, ["web.yaml\n"], ["web.yaml\n"]);
+    assert.match(unsafeAllowlist.errors[0] ?? "", /unsafe allowed path/);
   });
 });
 

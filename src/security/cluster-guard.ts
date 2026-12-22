@@ -39,7 +39,7 @@ export async function verifyClusterAccess(client: KubeClientPort, input: Cluster
   if (!input.allowRemoteCluster && !isLoopbackOrPrivateHost(context.server)) throw new Error("Kubernetes API server is not loopback/private; use --allow-remote-cluster only after confirming the endpoint");
 
   const namespaceUids: Record<string, string> = {};
-  for (const namespaceName of [...input.namespaces].sort()) {
+  for (const namespaceName of [...input.namespaces].sort((a, b) => a.localeCompare(b))) {
     const namespace = await client.getNamespace(namespaceName);
     if (!namespace?.uid) throw new Error(`monitored namespace not found or UID unavailable: ${namespaceName}`);
     namespaceUids[namespaceName] = namespace.uid;

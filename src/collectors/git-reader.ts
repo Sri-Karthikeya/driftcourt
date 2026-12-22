@@ -37,7 +37,7 @@ export async function readGitSnapshot(input: GitReaderInput): Promise<GitSnapsho
   assertContained(root, manifestReal);
   const unsupported = new Set(["kustomization.yaml", "kustomization.yml", "Kustomization"]);
   const files = (await git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", input.manifestPath]))
-    .split("\0").filter(Boolean).sort();
+    .split("\0").filter(Boolean).sort((a, b) => a.localeCompare(b));
   const resources: KubernetesResource[] = [];
   const sourceFilesByResource = new Map<string, string[]>();
   const warnings: string[] = [];

@@ -48,6 +48,7 @@ export interface DurationState {
   readonly lastCheckpointAtMs: number;
   readonly totalObservedDowntimeMs: number;
   readonly downtimeEstimateIsConservative: true;
+  readonly clockRollbackDetected?: true;
 }
 
 export function validateRunInput(value: unknown): RunInput {

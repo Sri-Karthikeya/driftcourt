@@ -281,7 +281,7 @@ function createStewardTask(finding: StoredFinding, evidenceRefs: readonly string
     createdAt,
   }) as StewardTask;
 }
-function isSafeRelativePath(path: string): boolean { return path.length > 0 && !path.startsWith("/") && !path.includes("\\") && !path.split("/").includes("..") && !path.split("/").includes(""); }
+function isSafeRelativePath(path: string): boolean { return path.length > 0 && !path.startsWith("/") && !/^[A-Za-z]:/.test(path) && !path.includes(String.fromCharCode(92)) && !/[\x00-\x1f\x7f]/.test(path) && path.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== ".."); }
 function deterministicExplanation(verdict: VerdictKind, policyResults: readonly PolicyResult[]): string {
   if (verdict === "UNSAFE") return `Deterministic policy found ${policyResults.filter((result) => result.status === "VIOLATION").length} safety violation(s); model reasoning cannot override them.`;
   if (verdict === "CONTROLLER_MANAGED") return "A field-level ownership rule matches the recorded Kubernetes manager; this is not a human identity.";

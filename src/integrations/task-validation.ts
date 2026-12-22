@@ -24,7 +24,7 @@ export async function validateTaskChanges(
     }
     allowed.add(file);
   }
-  const uniqueFiles = [...new Set(changedFiles)].sort();
+  const uniqueFiles = [...new Set(changedFiles)].sort((a, b) => a.localeCompare(b));
   if (uniqueFiles.length === 0) errors.push("task produced no changed files");
   for (const file of uniqueFiles) {
     if (!isSafeRelativePath(file)) {
@@ -67,7 +67,7 @@ export async function validateTaskChanges(
 }
 
 function isSafeRelativePath(path: string): boolean {
-  return path.length > 0 && !isAbsolute(path) && !path.includes("\\") &&
+  return path.length > 0 && !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !path.includes(String.fromCharCode(92)) && !/[\x00-\x1f\x7f]/.test(path) && !path.includes("\\") &&
     path.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
 }
 

@@ -1,3 +1,4 @@
+import type { KeshavaOutcome, KeshavaWorkflow } from "./integrations/keshava.js";
 import {
   type EvidenceBundle,
   type InvestigatorHandoff,
@@ -38,6 +39,11 @@ export function keshava(value: unknown): StewardOutcome {
       ? "Fixture has no difference; Phase 1 performs no external work."
       : "A real finding requires later policy and owner decisions; Phase 1 does not edit repositories.",
   });
+}
+
+/** Phase 5 entry point for an approved typed task; the Phase 1 fixture adapter remains unchanged. */
+export function runStewardTask(value: unknown, workflow: KeshavaWorkflow): Promise<KeshavaOutcome> {
+  return workflow.run(value);
 }
 
 export function classify(evidence: EvidenceBundle): Verdict {

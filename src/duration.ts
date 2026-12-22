@@ -30,9 +30,8 @@ export function createDurationState(snapshot: RunSnapshot, nowMs: number): Durat
 }
 
 export function checkpointDuration(state: DurationState, nowMs: number): DurationState {
-  if (!Number.isFinite(nowMs) || nowMs < state.lastCheckpointAtMs) {
-    throw new RangeError("checkpoint time must be finite and monotonic");
-  }
+  if (!Number.isFinite(nowMs)) throw new RangeError("checkpoint time must be finite");
+  if (nowMs < state.lastCheckpointAtMs) return { ...state, clockRollbackDetected: true };
   const elapsed = nowMs - state.lastCheckpointAtMs;
   return {
     ...state,
@@ -44,8 +43,13 @@ export function checkpointDuration(state: DurationState, nowMs: number): Duratio
 }
 
 export function resumeDuration(state: DurationState, nowMs: number): DurationState {
-  if (!Number.isFinite(nowMs) || nowMs < state.lastCheckpointAtMs) {
-    throw new RangeError("resume time must be finite and not precede the last checkpoint");
+  if (!Number.isFinite(nowMs)) throw new RangeError("resume time must be finite");
+  if (nowMs < state.lastCheckpointAtMs) {
+    return {
+      ...state,
+      totalObservedDowntimeMs: state.totalObservedDowntimeMs + 1,
+      clockRollbackDetected: true,
+    };
   }
   return {
     ...state,
