@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and build
+        run: npm run build
+
+      - name: Run test suite with coverage
+        run: |
+          mkdir -p coverage
+          node --test --test-concurrency=1 \
+            --experimental-test-coverage \
+            --test-reporter=spec \
+            --test-reporter=lcov \
+            --test-reporter-destination=stdout \
+            --test-reporter-destination=coverage/lcov.info \
+            dist/test/agents.test.js \
+            dist/test/git-worktree.test.js \
+            dist/test/github-checks.test.js \
+            dist/test/github-pr.test.js \
+            dist/test/investigator.test.js \
+            dist/test/keshava-gate.test.js \
+            dist/test/keshava-validation.test.js \
+            dist/test/keshava.test.js \
+            dist/test/observer.test.js \
+            dist/test/phase5-e2e.test.js \
+            dist/test/recovery.test.js \
+            dist/test/sonarqube.test.js \
+            dist/test/task-validation.test.js \
+            dist/test/tirion-adapter.test.js \
+            dist/test/tirion-evidence.test.js \
+            dist/test/workflow.test.js
+
+      - name: SonarQube Cloud scan
+        if: ${{ env.HAS_SONAR_TOKEN == 'true' }}
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    env:
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}

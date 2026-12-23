@@ -10,6 +10,11 @@ const KUBE_PATHS: Record<ResourceKind, (namespace: string) => string> = {
   HorizontalPodAutoscaler: (namespace) => `/apis/autoscaling/v2/namespaces/${encodeURIComponent(namespace)}/horizontalpodautoscalers`,
 };
 
+const KUBE_API_VERSIONS: Record<ResourceKind, string> = {
+  Deployment: "apps/v1", StatefulSet: "apps/v1", Service: "v1", ConfigMap: "v1",
+  Ingress: "networking.k8s.io/v1", HorizontalPodAutoscaler: "autoscaling/v2",
+};
+
 /** Read-only adapter. It deliberately exposes no resource create/update/patch/delete methods. */
 export class KubernetesClient implements KubeClientPort {
   readonly #config: KubeConfig;
@@ -48,6 +53,13 @@ export class KubernetesClient implements KubeClientPort {
   }
 
   async listResources(kind: ResourceKind, namespace: string): Promise<ListedResources> {
+    const listed = await this.#list(kind, namespace);
+    // API servers omit apiVersion/kind on List items, so restore them for matching.
+    const apiVersion = KUBE_API_VERSIONS[kind];
+    return { ...listed, items: listed.items.map((item) => Object.assign(item, { apiVersion, kind })) };
+  }
+
+  async #list(kind: ResourceKind, namespace: string): Promise<ListedResources> {
     switch (kind) {
       case "Deployment": return toListed(await this.#apps.listNamespacedDeployment({ namespace }));
       case "StatefulSet": return toListed(await this.#apps.listNamespacedStatefulSet({ namespace }));
@@ -74,11 +86,16 @@ export class KubernetesClient implements KubeClientPort {
       verbs: rule.verbs ?? [], apiGroups: rule.apiGroups ?? [], resources: rule.resources ?? [],
       ...(rule.resourceNames ? { resourceNames: rule.resourceNames } : {}),
     }));
+    const nonResourceRules = (status?.nonResourceRules ?? []).map((rule) => ({
+      verbs: rule.verbs ?? [],
+      nonResourceURLs: rule.nonResourceURLs ?? [],
+    }));
     return {
       incomplete: status?.incomplete ?? true,
       ...(status?.evaluationError ? { evaluationError: status.evaluationError } : {}),
       resourceRules,
-      nonResourceRuleCount: status?.nonResourceRules?.length ?? 0,
+      nonResourceRuleCount: nonResourceRules.length,
+      nonResourceRules,
     };
   }
 

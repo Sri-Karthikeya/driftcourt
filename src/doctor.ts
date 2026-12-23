@@ -60,5 +60,5 @@ export async function initialize(dataDir = DEFAULT_CONFIG.dataDir, cwd = process
   return { configPath, envPath, gitignoreSafe };
 }
 function renderConfig(dataDir: string, agents: typeof DEFAULT_CONFIG.agents): string {
-  return `dataDir: ${JSON.stringify(dataDir)}\nagents:\n  observer: ${agents.observer}\n  investigator: ${agents.investigator}\n  steward: ${agents.steward}\nproviders:\n  profiles: {}\n  fallbacks: []\n  investigatorProfile: reasoning-default\ncodingAgent:\n  adapter: tirion\n  tirion:\n    bin: tirion\n    timeoutSec: 900\n`;
+  return `dataDir: ${JSON.stringify(dataDir)}\nagents:\n  observer: ${agents.observer}\n  investigator: ${agents.investigator}\n  steward: ${agents.steward}\nproviders:\n  profiles: {}\n  fallbacks: []\n  investigatorProfile: reasoning-default\ncodingAgent:\n  adapter: tirion\n  tirion:\n    bin: tirion\n    accessProfile: driftcourt-task\n    timeoutSec: 900\n`;
 }

@@ -171,7 +171,8 @@ export class HashChainEvidenceLog {
       seq = last.seq + 1;
       prevHash = last.hash;
     }
-    const body = { seq, ts, runId, agent: this.#agent, kind, data, prevHash };
+    // Hash exactly what is written: Date and undefined values change in JSON.
+    const body = { seq, ts, runId, agent: this.#agent, kind, data: JSON.parse(JSON.stringify(data ?? null)) as unknown, prevHash };
     const entry: EvidenceEntry = { ...body, hash: hashEvidence(body) };
     await appendFile(this.#path, `${JSON.stringify(entry)}\n`, { encoding: "utf8", mode: 0o600 });
     await chmod(this.#path, 0o600);

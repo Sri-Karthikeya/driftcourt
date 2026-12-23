@@ -7,7 +7,7 @@ import { createRedactor, ensurePrivateDir } from "../security.js";
 import type { VerdictStore } from "../storage/verdict-store.js";
 import { StewardLedger, type StewardLedgerState } from "../storage/steward-ledger.js";
 import { validateTaskChanges, type TaskValidationResult } from "./task-validation.js";
-import type { CodingTask, CodingTaskResult, TirionCheck } from "./tirion-adapter.js";
+import type { CodingTask, CodingTaskResult, TirionCheck, TirionTaskContext } from "./tirion-adapter.js";
 import type { DraftPrRequest, DraftPrResult } from "./github-pr.js";
 import type { SonarGateResult } from "./sonarqube.js";
 import { GitWorktreeManager, type TaskWorktree } from "./git-worktree.js";
@@ -46,7 +46,7 @@ export interface KeshavaWorktreePort {
   diff(worktree: TaskWorktree): Promise<string>;
 }
 export interface KeshavaCodingAgentPort {
-  check(): Promise<TirionCheck>;
+  check(context: TirionTaskContext): Promise<TirionCheck>;
   run(task: CodingTask): Promise<CodingTaskResult>;
 }
 export interface KeshavaSemanticValidator {
@@ -78,7 +78,7 @@ export interface KeshavaCompositionOptions {
   readonly findings: Pick<ObservationStore, "findings">;
   readonly policy: PolicyConfig;
   readonly kube: Pick<KubeClientPort, "listResources">;
-  readonly tirion?: Pick<TirionAdapterOptions, "binary" | "accessProfile" | "safetyAttestation" | "environment">;
+  readonly tirion?: Pick<TirionAdapterOptions, "binary" | "accessProfile" | "requireShellRecord" | "environment">;
   readonly repositoryTests?: KeshavaRepositoryTestPort;
   readonly schemaValidator?: KeshavaSchemaPort;
   readonly sonarClient?: SonarQubeClient;
@@ -175,10 +175,6 @@ export class KeshavaWorkflow {
       if (prior.state === "DONE" && saved.success) return saved.data as KeshavaOutcome;
       return this.#outcome(task.taskId, "NEEDS_HUMAN", "", [], EMPTY_VALIDATION, NOT_COMPUTED, prior.attempts, `interrupted KESHAVA task is ${prior.state}; inspect its private worktree and remote state before retrying`);
     }
-    const check = await this.#options.agent.check().catch(() => undefined);
-    if (!check?.safeToRun) {
-      return this.#outcome(task.taskId, "BLOCKED", "", [], EMPTY_VALIDATION, NOT_COMPUTED, 0, check?.warnings.join("; ") ?? "Tirion safety check could not be completed");
-    }
     const sessionId = `driftcourt-${task.taskId.slice(0, 48)}`;
     const evidenceSummary = this.#redact((this.#options.evidenceSummary?.(task) ?? "Evidence references are recorded in the persisted verdict.").slice(0, 2_000));
     const prompt = this.#redact(buildPrompt(task, evidenceSummary));
@@ -193,6 +189,12 @@ export class KeshavaWorkflow {
     try { worktree = await this.#options.worktrees.create(task.taskId, this.#options.baseRef); }
     catch {
       const outcome = this.#outcome(task.taskId, "BLOCKED", "", [], EMPTY_VALIDATION, NOT_COMPUTED, 0, "isolated task worktree could not be prepared");
+      this.#finish(task.taskId, "UNKNOWN", outcome);
+      return outcome;
+    }
+    const check = await this.#options.agent.check({ taskId: task.taskId, sessionId: `${sessionId}-a1`, workspace: worktree.path }).catch(() => undefined);
+    if (!check?.safeToRun) {
+      const outcome = this.#outcome(task.taskId, "BLOCKED", worktree.branch, [], EMPTY_VALIDATION, NOT_COMPUTED, 0, check?.warnings.join("; ") ?? "Tirion safety check could not be completed");
       this.#finish(task.taskId, "UNKNOWN", outcome);
       return outcome;
     }
@@ -271,15 +273,15 @@ export class KeshavaWorkflow {
         owner: this.#options.owner, repository: this.#options.repository, headBranch: worktree.branch, baseBranch: this.#options.baseRef,
         title: this.#options.prTitle, body: buildPrBody(task, lastValidation, this.#options.rollbackNote, this.#options.agentDisplayName), authorizeCreate: true,
       };
-      const pr = await this.#options.draftPr.createOrFindDraft(prRequest, worktree.path).catch(() => ({ status: "unknown" as const, branch: worktree.branch, base: this.#options.baseRef, reason: "GitHub PR state is uncertain" }));
+      const pr: DraftPrResult = await this.#options.draftPr.createOrFindDraft(prRequest, worktree.path).catch((): DraftPrResult => ({ status: "unknown", branch: worktree.branch, base: this.#options.baseRef, reason: "GitHub PR state is uncertain" }));
       if ((pr.status !== "created_draft" && pr.status !== "existing_draft") || !pr.url) {
-        const outcome = this.#outcome(task.taskId, pr.status === "blocked" ? "BLOCKED" : "NEEDS_HUMAN", worktree.branch, lastFiles, lastValidation, NOT_COMPUTED, attempt, pr.reason ?? "matching draft PR could not be confirmed");
+        const outcome = this.#outcome(task.taskId, pr.status === "blocked" ? "BLOCKED" : "NEEDS_HUMAN", worktree.branch, lastFiles, lastValidation, NOT_COMPUTED, attempt, pr.reason ?? "matching draft PR could not be confirmed", pr.url);
         this.#finish(task.taskId, "NEEDS_HUMAN", outcome);
         return outcome;
       }
       const pullRequest = /\/pull\/(\d+)\/?$/.exec(pr.url)?.[1];
       if (!pullRequest) {
-        const outcome = this.#outcome(task.taskId, "NEEDS_HUMAN", worktree.branch, lastFiles, lastValidation, NOT_COMPUTED, attempt, "draft PR URL does not contain a valid pull request number");
+        const outcome = this.#outcome(task.taskId, "NEEDS_HUMAN", worktree.branch, lastFiles, lastValidation, NOT_COMPUTED, attempt, "draft PR URL does not contain a valid pull request number", pr.url);
         this.#finish(task.taskId, "UNKNOWN", outcome);
         return outcome;
       }
@@ -293,7 +295,7 @@ export class KeshavaWorkflow {
         feedback = gate.reason ?? "SonarQube PR quality gate failed";
         continue;
       }
-      const outcome = this.#outcome(task.taskId, gate.status === "FAILED" ? "NEEDS_HUMAN" : "DRAFT_PENDING", worktree.branch, lastFiles, lastValidation, gate, attempt, gate.reason);
+      const outcome = this.#outcome(task.taskId, gate.status === "FAILED" ? "NEEDS_HUMAN" : "DRAFT_PENDING", worktree.branch, lastFiles, lastValidation, gate, attempt, gate.reason, pr.url);
       this.#finish(task.taskId, gate.status === "FAILED" ? "NEEDS_HUMAN" : "PR_PENDING", outcome);
       return outcome;
     }
@@ -348,10 +350,10 @@ export function createKeshavaWorkflow(composition: KeshavaCompositionOptions): K
   const worktrees = new GitWorktreeManager(composition.repositoryPath, composition.worktreeRoot);
   const ledger = new StewardLedger(composition.ledgerPath);
   const agent = new TirionAdapter({
-    privateRoot: composition.privateRoot, worktreeRoot: composition.worktreeRoot,
+    privateRoot: composition.privateRoot, worktreeRoot: composition.worktreeRoot, mainCheckout: composition.repositoryPath,
     ...(composition.tirion?.binary ? { binary: composition.tirion.binary } : {}),
     ...(composition.tirion?.accessProfile ? { accessProfile: composition.tirion.accessProfile } : {}),
-    ...(composition.tirion?.safetyAttestation ? { safetyAttestation: composition.tirion.safetyAttestation } : {}),
+    ...(composition.tirion?.requireShellRecord !== undefined ? { requireShellRecord: composition.tirion.requireShellRecord } : {}),
     ...(composition.tirion?.environment ? { environment: composition.tirion.environment } : {}),
   });
   const semanticValidator = new KeshavaManifestValidator({
@@ -366,6 +368,8 @@ export function createKeshavaWorkflow(composition: KeshavaCompositionOptions): K
     owner: composition.owner, repository: composition.repository, projectKey: composition.projectKey,
     prTitle: composition.prTitle, rollbackNote: composition.rollbackNote, agentDisplayName: composition.agentDisplayName,
     authorizePublish: composition.authorizePublish ?? false, authorizeDraftPr: composition.authorizeDraftPr ?? false,
+    // SonarQube Cloud often needs more than the 90 s default to post its check.
+    gateTimeoutMs: 15 * 60_000, gatePollMs: 10_000,
   });
 }
 
@@ -382,7 +386,7 @@ function allValid(result: KeshavaValidation): boolean {
   return result.schemaPassed && result.policyPassed && result.testsPassed && result.liveComparisonPassed && result.errors.length === 0;
 }
 function safeRelativePath(path: string): boolean {
-  return path.length > 0 && !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !path.includes(String.fromCharCode(92)) && !/[\x00-\x1f\x7f]/.test(path) && !path.includes("\\") && path.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
+  return path.length > 0 && !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !path.includes("\\") && !/[\x00-\x1f\x7f]/.test(path) && path.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
 }
 function hash(value: unknown): string { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 function buildPrompt(task: StewardTask, evidenceSummary: string, repairFindings = ""): string {

@@ -13,7 +13,14 @@ const schema = z.object({
     fallbacks: z.array(z.string()).default([]),
     investigatorProfile: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._-]+$/).default("reasoning-default"),
   }).default({ profiles: {}, fallbacks: [], investigatorProfile: "reasoning-default" }),
-  codingAgent: z.object({ adapter: z.literal("tirion").default("tirion"), tirion: z.object({ bin: z.string().default("tirion"), timeoutSec: z.number().int().positive().max(86_400).default(900) }).default({ bin: "tirion", timeoutSec: 900 }) }).default({ adapter: "tirion", tirion: { bin: "tirion", timeoutSec: 900 } }),
+  codingAgent: z.object({
+    adapter: z.literal("tirion").default("tirion"),
+    tirion: z.object({
+      bin: z.string().default("tirion"),
+      accessProfile: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._-]+$/).default("driftcourt-task"),
+      timeoutSec: z.number().int().positive().max(86_400).default(900),
+    }).default({ bin: "tirion", accessProfile: "driftcourt-task", timeoutSec: 900 }),
+  }).default({ adapter: "tirion", tirion: { bin: "tirion", accessProfile: "driftcourt-task", timeoutSec: 900 } }),
 }).superRefine((config, ctx) => {
   const folded = Object.values(config.agents).map((value) => value.toLocaleLowerCase("en-US"));
   if (new Set(folded).size !== folded.length) ctx.addIssue({ code: "custom", path: ["agents"], message: "display names must be unique" });
@@ -24,7 +31,7 @@ export const DEFAULT_CONFIG: DriftCourtConfig = {
   dataDir: join(homedir(), ".driftcourt"),
   agents: { observer: "GARUDA", investigator: "RUDRA", steward: "KESHAVA" },
   providers: { profiles: {}, fallbacks: [], investigatorProfile: "reasoning-default" },
-  codingAgent: { adapter: "tirion", tirion: { bin: "tirion", timeoutSec: 900 } },
+  codingAgent: { adapter: "tirion", tirion: { bin: "tirion", accessProfile: "driftcourt-task", timeoutSec: 900 } },
 };
 
 export async function loadConfig(options: { cwd?: string; home?: string; overrides?: Record<string, unknown> } = {}): Promise<DriftCourtConfig> {
@@ -42,7 +49,14 @@ export async function loadConfig(options: { cwd?: string; home?: string; overrid
   }
   const envOverrides: Record<string, unknown> = {};
   if (process.env.DRIFTCOURT_DATA_DIR) envOverrides.dataDir = process.env.DRIFTCOURT_DATA_DIR;
-  if (process.env.DRIFTCOURT_TIRION_BIN) envOverrides.codingAgent = { tirion: { bin: process.env.DRIFTCOURT_TIRION_BIN } };
+  if (process.env.DRIFTCOURT_TIRION_BIN || process.env.DRIFTCOURT_TIRION_ACCESS_PROFILE) {
+    envOverrides.codingAgent = {
+      tirion: {
+        ...(process.env.DRIFTCOURT_TIRION_BIN ? { bin: process.env.DRIFTCOURT_TIRION_BIN } : {}),
+        ...(process.env.DRIFTCOURT_TIRION_ACCESS_PROFILE ? { accessProfile: process.env.DRIFTCOURT_TIRION_ACCESS_PROFILE } : {}),
+      },
+    };
+  }
   merged = deepMerge(merged, envOverrides);
   merged = deepMerge(merged, options.overrides ?? {});
   const parsed = schema.safeParse(merged);

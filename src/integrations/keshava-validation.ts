@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parseAllDocuments } from "yaml";
 import type { StewardTask } from "../agents/investigator.js";
 import { type KubeClientPort, type KubernetesResource, RESOURCE_KINDS, type ResourceKind } from "../collectors/kube-port.js";
-import { diffResources } from "../engine/normalize.js";
+import { canonicalQuantity, diffResources, hashValue } from "../engine/normalize.js";
 import { evaluatePolicy, type PolicyConfig } from "../engine/policy.js";
 import type { StoredFinding } from "../storage/observer-store.js";
 import type { KeshavaSemanticValidator, KeshavaValidation, KeshavaWorktreePort } from "./keshava.js";
@@ -95,8 +95,8 @@ export class KeshavaManifestValidator implements KeshavaSemanticValidator {
     if (!before || !after) return invalid("target resource is missing from the manifest");
     const beforeValue = atPath(before, task.fieldPath);
     const afterValue = atPath(after, task.fieldPath);
-    if (!sameSentinel(beforeValue, task.previousValue)) errors.push("baseline field no longer matches the approved previous value");
-    if (!sameSentinel(afterValue, task.targetValue)) errors.push("changed field does not match the approved target value");
+    if (!sameSentinel(beforeValue, task.previousValue, task.fieldPath)) errors.push("baseline field no longer matches the approved previous value");
+    if (!sameSentinel(afterValue, task.targetValue, task.fieldPath)) errors.push("changed field does not match the approved target value");
     const changedPaths = changedLeafPaths(before, after);
     if (changedPaths.length !== 1 || changedPaths[0] !== task.fieldPath) errors.push(`manifest changes exceed the one approved field: ${changedPaths.join(", ") || "no semantic change"}`);
     for (let index = 0; index < baseline.values.length; index += 1) {
@@ -197,9 +197,10 @@ function changedLeafPaths(before: unknown, after: unknown, path = ""): string[] 
   }
   return [path];
 }
-function sameSentinel(actual: unknown, expected: unknown): boolean {
+function sameSentinel(actual: unknown, expected: unknown, path: string): boolean {
   if (expected === "[MISSING]") return actual === undefined;
-  return isDeepStrictEqual(actual, expected);
+  // "100m" and "0.1" are the same quantity.
+  return isDeepStrictEqual(actual, expected) || hashValue(canonicalQuantity(actual, path)) === hashValue(canonicalQuantity(expected, path));
 }
 function safeRelativePath(path: string): boolean {
   return path.length > 0 && !path.includes("\\") && !/[\0-\x1f\x7f]/.test(path) && path.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");

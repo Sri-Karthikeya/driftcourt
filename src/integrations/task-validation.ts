@@ -67,7 +67,7 @@ export async function validateTaskChanges(
 }
 
 function isSafeRelativePath(path: string): boolean {
-  return path.length > 0 && !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !path.includes(String.fromCharCode(92)) && !/[\x00-\x1f\x7f]/.test(path) && !path.includes("\\") &&
+  return path.length > 0 && !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !path.includes("\\") && !/[\x00-\x1f\x7f]/.test(path) &&
     path.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
 }
 

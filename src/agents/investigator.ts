@@ -134,8 +134,10 @@ export class Investigator {
     let recommendedNextStep: string;
     let reasoning: InvestigatorVerdict["reasoning"] = { profile: profileId, status: "skipped" };
     const warnings: string[] = [];
-    if (classification.allowedVerdicts.length === 1) {
-      verdictKind = classification.allowedVerdicts[0] ?? "NEEDS_HUMAN";
+    // With no model configured, recorded intent (change reason or adoption rule) decides. A draft PR still needs human review.
+    const adoptWithoutModel = !providers.profiles[profileId] && providers.fallbacks.length === 0 && classification.allowedVerdicts.includes("ADOPT_CANDIDATE");
+    if (classification.allowedVerdicts.length === 1 || adoptWithoutModel) {
+      verdictKind = adoptWithoutModel ? "ADOPT_CANDIDATE" : classification.allowedVerdicts[0] ?? "NEEDS_HUMAN";
       explanation = deterministicExplanation(verdictKind, policyResults);
       recommendedNextStep = deterministicNextStep(verdictKind);
     } else {
@@ -273,13 +275,19 @@ function createStewardTask(finding: StoredFinding, evidenceRefs: readonly string
     verdictRef: `${finding.findingId}:v${finding.version}`,
     resource: { kind: finding.kind, namespace: finding.namespace, name: finding.name },
     fieldPath: finding.fieldPath,
-    targetValue: finding.liveRedacted,
-    previousValue: finding.desiredRedacted,
+    targetValue: plainValue(finding.liveRedacted, finding.fieldPath),
+    previousValue: plainValue(finding.desiredRedacted, finding.fieldPath),
     allowedFiles: [allowedFile],
     evidenceRefs,
     idempotencyKey,
     createdAt,
   }) as StewardTask;
+}
+/** Turns the diff engine's internal quantity marker back into a value that is valid in YAML. */
+function plainValue(value: unknown, fieldPath: string): unknown {
+  if (typeof value !== "object" || value === null || !("$quantity" in value)) return value;
+  const quantity = String((value as { readonly $quantity: unknown }).$quantity);
+  return fieldPath === "spec.replicas" ? Number(quantity) : quantity;
 }
 function isSafeRelativePath(path: string): boolean { return path.length > 0 && !path.startsWith("/") && !/^[A-Za-z]:/.test(path) && !path.includes(String.fromCharCode(92)) && !/[\x00-\x1f\x7f]/.test(path) && path.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== ".."); }
 function deterministicExplanation(verdict: VerdictKind, policyResults: readonly PolicyResult[]): string {

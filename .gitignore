@@ -3,3 +3,8 @@ dist/
 coverage/
 .driftcourt/
 /DRIFTCOURT_BUILD_PLAN.md
+
+.env
+runs/
+evidence/
+*.log

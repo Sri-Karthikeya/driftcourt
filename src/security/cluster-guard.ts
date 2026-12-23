@@ -30,6 +30,54 @@ export interface ClusterGuardResult {
   readonly operations: readonly string[];
 }
 
+const BUILTIN_SELF_REVIEW_RESOURCES = new Set([
+  "authorization.k8s.io|selfsubjectaccessreviews",
+  "authorization.k8s.io|selfsubjectrulesreviews",
+  "authentication.k8s.io|selfsubjectreviews",
+]);
+
+const BUILTIN_READ_ONLY_NON_RESOURCE_URLS = new Set([
+  "/api",
+  "/api/*",
+  "/apis",
+  "/apis/*",
+  "/version",
+  "/version/",
+  "/healthz",
+  "/healthz/*",
+  "/livez",
+  "/livez/*",
+  "/readyz",
+  "/readyz/*",
+  "/openapi",
+  "/openapi/*",
+  // Bound to every ServiceAccount by system:service-account-issuer-discovery.
+  "/.well-known/openid-configuration",
+  "/.well-known/openid-configuration/",
+  "/openid/v1/jwks",
+  "/openid/v1/jwks/",
+]);
+
+function assertNonResourceRules(rules: NonNullable<import("../collectors/kube-port.js").RulesResult["nonResourceRules"]>, nonResourceRuleCount: number, namespace: string): void {
+  if (nonResourceRuleCount === 0 && rules.length === 0) return;
+  if (nonResourceRuleCount > 0 && rules.length === 0) {
+    throw new Error(`identity has non-resource URL permissions in ${namespace}; expected only the observer allowlist`);
+  }
+  for (const rule of rules) {
+    if (rule.verbs.includes("*") || rule.nonResourceURLs.includes("*")) {
+      throw new Error(`wildcard non-resource URL permission in ${namespace} exceeds the observer allowlist`);
+    }
+    if (rule.verbs.some((verb) => verb !== "get")) {
+      throw new Error(`non-read non-resource URL permission (${rule.verbs.join(",")}) in ${namespace} exceeds the observer allowlist`);
+    }
+    for (const url of rule.nonResourceURLs) {
+      if (!BUILTIN_READ_ONLY_NON_RESOURCE_URLS.has(url)) {
+        throw new Error(`unexpected non-resource URL permission ${rule.verbs.join(",")} on ${url} in ${namespace}`);
+      }
+    }
+  }
+}
+
 export async function verifyClusterAccess(client: KubeClientPort, input: ClusterGuardInput): Promise<ClusterGuardResult> {
   if (input.namespaces.length === 0 || new Set(input.namespaces).size !== input.namespaces.length) throw new Error("configure one or more unique monitored namespaces");
   const context = client.contextInfo();
@@ -51,7 +99,7 @@ export async function verifyClusterAccess(client: KubeClientPort, input: Cluster
   for (const namespace of input.namespaces) {
     const rules = await client.reviewRules(namespace);
     if (rules.incomplete || rules.evaluationError) throw new Error(`read-only permission review incomplete for ${namespace}${rules.evaluationError ? `: ${rules.evaluationError}` : ""}`);
-    if (rules.nonResourceRuleCount > 0) throw new Error(`identity has non-resource URL permissions in ${namespace}; expected only the observer allowlist`);
+    assertNonResourceRules(rules.nonResourceRules ?? [], rules.nonResourceRuleCount, namespace);
     assertReadRules(rules.resourceRules, namespace, allowedKinds, input.namespaces, input.healthService?.namespace === namespace ? input.healthService.name : undefined);
     for (const kind of allowedKinds) {
       const resource = resourceNameForKind(kind);
@@ -97,6 +145,12 @@ function assertReadRules(rules: readonly RuleResource[], namespace: string, kind
     for (const resource of rule.resources) {
       const groups = rule.apiGroups.length ? rule.apiGroups : [""];
       for (const group of groups) {
+        if (BUILTIN_SELF_REVIEW_RESOURCES.has(`${group}|${resource}`)) {
+          if (rule.verbs.some((verb) => verb !== "create") || (rule.resourceNames && rule.resourceNames.length > 0)) {
+            throw new Error(`self-review permission exceeds built-in create allowlist for ${group}/${resource} in ${namespace}`);
+          }
+          continue;
+        }
         if (group === "" && resource === "namespaces") {
           if (rule.verbs.some((verb) => verb !== "get") || !rule.resourceNames?.length || rule.resourceNames.some((name) => !allowedNamespaces.includes(name))) throw new Error(`namespace permission exceeds the configured exact-name read allowlist in ${namespace}`);
           continue;
@@ -105,6 +159,8 @@ function assertReadRules(rules: readonly RuleResource[], namespace: string, kind
           if (rule.verbs.some((verb) => verb !== "get") || !rule.resourceNames?.includes(healthServiceName)) throw new Error(`service proxy permission exceeds the configured service allowlist in ${namespace}`);
           continue;
         }
+        // Public CA certificates; newer Kubernetes lets every ServiceAccount read them.
+        if (group === "certificates.k8s.io" && resource === "clustertrustbundles" && rule.verbs.every((verb) => ["get", "list", "watch"].includes(verb))) continue;
         const needed = expected.get(`${group}|${resource}`);
         if (!needed) throw new Error(`unexpected Kubernetes permission ${rule.verbs.join(",")} on ${group || "core"}/${resource} in ${namespace}`);
         if (rule.resourceNames?.length) throw new Error(`resource-name-restricted rule cannot provide complete observer coverage for ${resource} in ${namespace}`);

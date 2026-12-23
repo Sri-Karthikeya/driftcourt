@@ -12,7 +12,7 @@ export interface TaskWorktree {
   readonly baseCommit: string;
 }
 
-/** Manages only local task worktrees. This class deliberately has no commit or push method. */
+/** Manages isolated standalone task clones and explicitly authorized task-branch publishing. */
 export class GitWorktreeManager {
   readonly #repository: string;
   readonly #privateRoot: string;
@@ -42,28 +42,30 @@ export class GitWorktreeManager {
     const baseCommit = (await this.#gitRun(repository, ["rev-parse", "--verify", "--end-of-options", `${baseRef}^{commit}`])).trim();
     if (!/^[a-f0-9]{40,64}$/i.test(baseCommit)) throw new Error("Git returned an invalid base commit");
     const path = join(privateRoot, taskId.toLowerCase());
-    const worktrees = await this.#gitRun(repository, ["worktree", "list", "--porcelain"]);
-    const registered = parseWorktrees(worktrees).find((entry) => entry.branch === `refs/heads/${branch}`);
-    if (registered) {
-      if (resolve(registered.path) !== path) throw new Error("task branch is already checked out in another worktree");
-      const currentHead = (await this.#gitRun(registered.path, ["rev-parse", "--verify", "HEAD"])).trim();
-      return { taskId, branch, repository, path, baseCommit: currentHead };
-    }
     try {
       await lstat(path);
-      throw new Error("task worktree path already exists but is not registered with Git");
+      const actualPath = await realpath(path);
+      if (actualPath !== path || !isWithin(privateRoot, actualPath) || actualPath === privateRoot) throw new Error("existing task clone path is unsafe");
+      const actualBranch = (await this.#gitRun(actualPath, ["branch", "--show-current"])).trim();
+      const commonDir = resolve(actualPath, (await this.#gitRun(actualPath, ["rev-parse", "--git-common-dir"])).trim());
+      if (actualBranch !== branch || !isWithin(actualPath, commonDir)) throw new Error("task path exists but is not a standalone clone for this task");
+      const currentHead = (await this.#gitRun(actualPath, ["rev-parse", "--verify", "HEAD"])).trim();
+      return { taskId, branch, repository, path: actualPath, baseCommit: currentHead };
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
     }
-    const localBranch = await this.#gitRun(repository, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]).then(() => true, () => false);
-    if (localBranch) await this.#gitRun(repository, ["worktree", "add", path, branch]);
-    else await this.#gitRun(repository, ["worktree", "add", "-b", branch, path, baseCommit]);
+    const remote = await this.#gitRun(repository, ["remote", "get-url", "origin"]).then((value) => value.trim(), () => "");
+    await this.#gitRun(privateRoot, ["clone", "--no-local", "--no-checkout", "--", repository, path]);
+    if (isPublishRemote(remote)) await this.#gitRun(path, ["remote", "set-url", "origin", remote]);
+    else await this.#gitRun(path, ["remote", "remove", "origin"]);
+    await this.#gitRun(path, ["checkout", "-b", branch, baseCommit]);
     const actualPath = await realpath(path);
-    if (!isWithin(privateRoot, actualPath) || actualPath === privateRoot) throw new Error("created worktree escaped the private worktree root");
+    if (!isWithin(privateRoot, actualPath) || actualPath === privateRoot) throw new Error("task clone escaped the private root");
     const actualBranch = (await this.#gitRun(actualPath, ["branch", "--show-current"])).trim();
-    if (actualBranch !== branch) throw new Error("created worktree checked out the wrong branch");
-    const currentHead = (await this.#gitRun(actualPath, ["rev-parse", "--verify", "HEAD"])).trim();
-    return { taskId, branch, repository, path: actualPath, baseCommit: currentHead };
+    if (actualBranch !== branch) throw new Error("created task clone checked out the wrong branch");
+    const commonDir = resolve(actualPath, (await this.#gitRun(actualPath, ["rev-parse", "--git-common-dir"])).trim());
+    if (!isWithin(actualPath, commonDir)) throw new Error("task clone Git metadata is not isolated from the main checkout");
+    return { taskId, branch, repository, path: actualPath, baseCommit };
   }
 
   async readBaseFile(worktree: TaskWorktree, file: string): Promise<string> {
@@ -96,7 +98,7 @@ export class GitWorktreeManager {
     const tracked = await this.#gitRun(worktree.path, ["diff", "--no-ext-diff", "--binary", "HEAD", "--"]);
     const untracked = (await this.#gitRun(worktree.path, ["ls-files", "--others", "--exclude-standard", "-z"])).split("\0").filter(Boolean);
     const patches = await Promise.all(untracked.map(async (file) => this.#gitRun(worktree.path, ["diff", "--no-index", "--no-ext-diff", "--binary", "--", "/dev/null", file], true)));
-    return [tracked, ...patches].filter(Boolean).join("\\n");
+    return [tracked, ...patches].filter(Boolean).join("\n");
   }
 
   /** Commits and pushes only this task branch, and only after explicit authorization. */
@@ -104,22 +106,36 @@ export class GitWorktreeManager {
     if (!authorizePublish) return { status: "blocked", reason: "Git commit and push require explicit live-integration authorization" };
     await this.#assertTask(worktree);
     if (taskId !== worktree.taskId) return { status: "blocked", reason: "task ID does not match the task worktree" };
+    const remote = await this.#gitRun(worktree.path, ["remote", "get-url", "origin"]).then((value) => value.trim(), () => "");
+    if (!isPublishRemote(remote)) return { status: "blocked", reason: "task clone has no verified non-local publish remote" };
     const allowed = new Set(allowedFiles);
     if (allowed.size === 0 || allowedFiles.some((file) => !isSafeRelativePath(file))) {
       return { status: "blocked", reason: "allowed files are empty or unsafe" };
     }
     const changed = await this.changedFiles(worktree);
-    if (changed.length === 0 || changed.some((file) => !allowed.has(file))) {
+    if (changed.length === 0) {
+      const existingSha = await this.#matchingTaskCommit(worktree, taskId, allowed);
+      if (!existingSha) return { status: "blocked", reason: "worktree changes are empty or exceed the task allowlist" };
+      try {
+        await this.#gitRun(worktree.path, ["push", "origin", `refs/heads/${worktree.branch}:refs/heads/${worktree.branch}`]);
+        return { status: "pushed", headSha: existingSha };
+      } catch {
+        return { status: "unknown", reason: "task branch push state is uncertain; inspect local and remote refs before retrying" };
+      }
+    }
+    if (changed.some((file) => !allowed.has(file))) {
       return { status: "blocked", reason: "worktree changes are empty or exceed the task allowlist" };
     }
     try {
       await this.#gitRun(worktree.path, ["add", "--", ...changed.map((file) => `:(literal)${file}`)]);
-      const staged = (await this.#gitRun(worktree.path, ["diff", "--cached", "--name-only", "-z"])).split("\\0").filter(Boolean);
+      const staged = (await this.#gitRun(worktree.path, ["diff", "--cached", "--name-only", "-z"])).split("\0").filter(Boolean);
       if (staged.length === 0 || staged.some((file) => !allowed.has(file))) {
+        await this.#gitRun(worktree.path, ["reset", "--"]).catch(() => "");
         return { status: "blocked", reason: "staged changes are empty or exceed the task allowlist" };
       }
       await this.#gitRun(worktree.path, ["diff", "--cached", "--check"]);
-      await this.#gitRun(worktree.path, ["commit", "-m", "DriftCourt approved manifest proposal", "-m", `DriftCourt-Task: ${taskId}`]);
+      const authorArgs = await this.#commitAuthorArgs(worktree.path);
+      await this.#gitRun(worktree.path, [...authorArgs, "commit", "-m", "DriftCourt approved manifest proposal", "-m", `DriftCourt-Task: ${taskId}`]);
       const headSha = (await this.#gitRun(worktree.path, ["rev-parse", "--verify", "HEAD"])).trim();
       if (!/^[a-f0-9]{40,64}$/i.test(headSha)) return { status: "unknown", reason: "commit completed but its SHA could not be verified" };
       await this.#gitRun(worktree.path, ["push", "origin", `refs/heads/${worktree.branch}:refs/heads/${worktree.branch}`]);
@@ -127,6 +143,29 @@ export class GitWorktreeManager {
     } catch {
       return { status: "unknown", reason: "task branch commit/push state is uncertain; inspect local and remote refs before retrying" };
     }
+  }
+
+  async #commitAuthorArgs(cwd: string): Promise<string[]> {
+    const [name, email] = await Promise.all([
+      this.#gitRun(cwd, ["config", "--get", "user.name"]).then((v) => v.trim(), () => ""),
+      this.#gitRun(cwd, ["config", "--get", "user.email"]).then((v) => v.trim(), () => ""),
+    ]);
+    const args: string[] = [];
+    if (!name) args.push("-c", "user.name=DriftCourt");
+    if (!email) args.push("-c", "user.email=driftcourt@users.noreply.github.com");
+    return args;
+  }
+
+  async #matchingTaskCommit(worktree: TaskWorktree, taskId: string, allowed: ReadonlySet<string>): Promise<string | undefined> {
+    try {
+      const headSha = (await this.#gitRun(worktree.path, ["rev-parse", "--verify", "HEAD"])).trim();
+      if (!/^[a-f0-9]{40,64}$/i.test(headSha) || headSha === worktree.baseCommit) return undefined;
+      const body = await this.#gitRun(worktree.path, ["log", "-1", "--format=%B", headSha]);
+      if (!body.split(/\r?\n/).some((line) => line.trim() === `DriftCourt-Task: ${taskId}`)) return undefined;
+      const committed = (await this.#gitRun(worktree.path, ["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", headSha])).split("\0").filter(Boolean);
+      if (committed.length === 0 || committed.some((file) => !allowed.has(file))) return undefined;
+      return headSha;
+    } catch { return undefined; }
   }
 
   async #assertTask(worktree: TaskWorktree): Promise<void> {
@@ -157,15 +196,11 @@ export class GitWorktreeManager {
   }
 }
 
-function parseWorktrees(output: string): Array<{ path: string; branch?: string }> {
-  return output.trim().split("\n\n").filter(Boolean).map((block) => {
-    const path = /^worktree (.+)$/m.exec(block)?.[1] ?? "";
-    const branch = /^branch (.+)$/m.exec(block)?.[1];
-    return { path, ...(branch ? { branch } : {}) };
-  });
-}
 function isSafeRelativePath(path: string): boolean {
-  return path.length > 0 && !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !path.includes(String.fromCharCode(92)) && !/[\x00-\x1f\x7f]/.test(path) && !path.includes("\\\\") && path.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
+  return path.length > 0 && !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !path.includes("\\") && !/[\x00-\x1f\x7f]/.test(path) && path.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
+}
+function isPublishRemote(remote: string): boolean {
+  return /^(?:https|ssh|git):\/\//i.test(remote) || /^[^/@:\s]+@[^/:\s]+:.+/.test(remote);
 }
 function isWithin(root: string, target: string): boolean {
   const rel = relative(root, target);

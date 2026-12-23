@@ -26,7 +26,8 @@ export interface NamespaceIdentity { readonly name: string; readonly uid: string
 export interface ClusterContextInfo { readonly context: string; readonly server: string; readonly user?: string }
 export interface ListedResources { readonly items: readonly KubernetesResource[]; readonly resourceVersion?: string }
 export interface RuleResource { readonly verbs: readonly string[]; readonly apiGroups: readonly string[]; readonly resources: readonly string[]; readonly resourceNames?: readonly string[] }
-export interface RulesResult { readonly incomplete: boolean; readonly evaluationError?: string; readonly resourceRules: readonly RuleResource[]; readonly nonResourceRuleCount: number }
+export interface NonResourceRule { readonly verbs: readonly string[]; readonly nonResourceURLs: readonly string[] }
+export interface RulesResult { readonly incomplete: boolean; readonly evaluationError?: string; readonly resourceRules: readonly RuleResource[]; readonly nonResourceRuleCount: number; readonly nonResourceRules?: readonly NonResourceRule[] }
 export interface AccessReviewInput { readonly namespace?: string; readonly verb: string; readonly group: string; readonly resource: string; readonly resourceName?: string }
 export type WatchEvent = Readonly<{ type: "ADDED" | "MODIFIED" | "DELETED" | "BOOKMARK" | "ERROR"; object: unknown }>;
 

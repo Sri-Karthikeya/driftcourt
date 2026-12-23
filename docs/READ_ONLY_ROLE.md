@@ -1,13 +1,19 @@
-# Generic read-only observer role template
+# Read-only observer role template (k0s & Kubernetes)
 
-This is a placeholder, not a ready-to-apply role. Replace each namespace and adapt exact API group/resource names after confirming the installed Kubernetes version and organizational policy. DriftCourt never applies these manifests to a cluster. Configure a separate identity with only the necessary permissions, then verify with DriftCourt's access-review preflight.
+This template creates the dedicated read-only ServiceAccount, Role, RoleBinding, and exact-name namespace `get` ClusterRole/ClusterRoleBinding required by DriftCourt's `verifyClusterAccess` preflight guard. Replace `driftcourt-demo` with your monitored namespace(s). DriftCourt never applies these manifests to a cluster.
 
 ```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: driftcourt-observer
+  namespace: driftcourt-demo
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: driftcourt-observer
-  namespace: REPLACE_WITH_MONITORED_NAMESPACE
+  namespace: driftcourt-demo
 rules:
   - apiGroups: ["apps"]
     resources: ["deployments", "statefulsets"]
@@ -26,15 +32,40 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: driftcourt-observer
-  namespace: REPLACE_WITH_MONITORED_NAMESPACE
+  namespace: driftcourt-demo
 subjects:
   - kind: ServiceAccount
-    name: REPLACE_WITH_READ_ONLY_SERVICE_ACCOUNT
-    namespace: REPLACE_WITH_MONITORED_NAMESPACE
+    name: driftcourt-observer
+    namespace: driftcourt-demo
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: driftcourt-observer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: driftcourt-observer-ns-driftcourt-demo
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["driftcourt-demo"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: driftcourt-observer-ns-driftcourt-demo
+subjects:
+  - kind: ServiceAccount
+    name: driftcourt-observer
+    namespace: driftcourt-demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: driftcourt-observer-ns-driftcourt-demo
 ```
 
-Namespace UID lookups and `SelfSubjectRulesReview` / `SelfSubjectAccessReview` checks are also needed for guarded preflight. Add narrowly scoped namespace `get` by `resourceNames` through a reviewed ClusterRole/RoleBinding only where the API server allows it. Optional pod metrics and service-proxy health checks need the corresponding narrowly scoped `pods` and `services/proxy` reads; they are not included in the default role. Never grant Secret or RBAC-object reads, or any cluster write verb.
+Built-in Kubernetes / k0s `system:authenticated` rules (`system:basic-user` self-review `create` on `selfsubjectaccessreviews`, `selfsubjectrulesreviews`, `selfsubjectreviews`, and read-only `get` discovery URLs `/api`, `/apis`, `/version`, `/healthz`, `/livez`, `/readyz`, `/openapi/*`) are explicitly allowlisted by `src/security/cluster-guard.ts`.
+
+Never grant Secret or RBAC-object reads, wildcards, or any cluster write verb (`create`, `update`, `patch`, `delete`). Optional `--include-pod-metrics` requires adding `resources: ["pods"]` with `verbs: ["get", "list", "watch"]` to the Role above.

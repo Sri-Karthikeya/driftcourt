@@ -60,12 +60,12 @@ async function fixture(safeToRun = true, authorizePublish = true, semanticResult
   return { root, verdicts, ledger, workflow, calls };
 }
 
-test("KESHAVA requires the persisted exact ADOPT_CANDIDATE task and verified Tirion safety before work starts", async () => {
+test("KESHAVA requires the persisted exact ADOPT_CANDIDATE task and verified Tirion safety before coding starts", async () => {
   const denied = await fixture(false);
   try {
     const outcome = await denied.workflow.run(task);
     assert.equal(outcome.status, "BLOCKED");
-    assert.equal(denied.calls.create, 0);
+    assert.equal(denied.calls.create, 1);
     assert.equal(denied.calls.agent, 0);
     assert.equal(denied.calls.publish, 0);
     assert.equal(denied.calls.pr, 0);
@@ -152,6 +152,7 @@ test("KESHAVA repairs from the actual Sonar failure and does not turn an uncompu
   try {
     const outcome = await notComputed.workflow.run(task);
     assert.equal(outcome.status, "DRAFT_PENDING");
+    assert.equal(outcome.prUrl, "https://github.com/owner/repo/pull/42");
     assert.equal(outcome.sonar.status, "NOT_COMPUTED");
     assert.equal(notComputed.calls.agent, 1);
   } finally { notComputed.verdicts.close(); notComputed.ledger.close(); await rm(notComputed.root, { recursive: true, force: true }); }

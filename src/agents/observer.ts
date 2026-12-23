@@ -124,7 +124,8 @@ export class Observer {
     }
     warnings.push(...collectionErrors);
     const monitored = new Set(input.namespaces);
-    const desired = snapshot.resources.filter((resource) => monitored.has(resource.metadata.namespace ?? ""));
+    // Compare only what was actually read: a failed list must not look like a missing resource.
+    const desired = snapshot.resources.filter((resource) => monitored.has(resource.metadata.namespace ?? "") && versions[`${resource.metadata.namespace}/${resource.kind}`] !== undefined);
     const deltas = diffResources(desired, live);
     const candidates = deltas.map((delta) => toFinding(delta, input.runId, observedAt, cluster as ClusterGuardResult, snapshot as GitSnapshot, desired, live, this.#ownership, health, redact));
     const workloadMetrics = input.includePodMetrics ? summarizeWorkloads(pods, live) : undefined;

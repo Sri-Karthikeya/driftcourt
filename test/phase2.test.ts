@@ -22,7 +22,17 @@ test("config precedence merges home, project, environment and explicit overrides
   try {
     const config = await loadConfig({ home, cwd, overrides: { agents: { steward: "Override" } } });
     assert.deepEqual(config.agents, { observer: "HomeName", investigator: "LocalName", steward: "Override" });
+    assert.equal(config.codingAgent.tirion.accessProfile, "driftcourt-task");
     assert.throws(() => applyAgentName(config, "observer", "LocalName"), /unique/);
+    const previous = process.env.DRIFTCOURT_TIRION_ACCESS_PROFILE;
+    process.env.DRIFTCOURT_TIRION_ACCESS_PROFILE = "custom-profile";
+    try {
+      const overridden = await loadConfig({ home, cwd });
+      assert.equal(overridden.codingAgent.tirion.accessProfile, "custom-profile");
+    } finally {
+      if (previous === undefined) delete process.env.DRIFTCOURT_TIRION_ACCESS_PROFILE;
+      else process.env.DRIFTCOURT_TIRION_ACCESS_PROFILE = previous;
+    }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
