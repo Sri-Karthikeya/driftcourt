@@ -1,0 +1,1 @@
+Hey, quick and calm. GARUDA here, your observer. I logged 3 scans across demo. Clean scans: 0. Scans with drift: 3. Partial: 0. Unavailable: 0. Latest app health reads UNKNOWN. I only read the cluster and never changed a thing. The full receipts are in the written report, so peek there before you call it a night.

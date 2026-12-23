@@ -1,0 +1,9 @@
+[2026-12-23T13:40:31.525Z] DriftCourt started | runId=dc-20261223T134031Z-5c5e86 mode=once interval=30000ms namespaces=demo agents=GARUDA/RUDRA/KESHAVA
+[2026-12-23T13:40:32.101Z] GARUDA scan #1: status=DRIFT resources=2 findings=2
+[2026-12-23T13:40:32.143Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T13:40:32.156Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T13:40:32.171Z] KESHAVA starting task 84fc87a1ddd5 on k8s/web.yaml
+[2026-12-23T13:41:24.352Z] KESHAVA task 84fc87a1ddd5 => READY_FOR_REVIEW https://github.com/Sri-Karthikeya/demo-manifests/pull/2
+[2026-12-23T13:41:33.690Z] Dawn Brief saved: /home/sri/projects/driftcourt-final/runs/dc-20261223T134031Z-5c5e86/dawn-brief.html
+[2026-12-23T13:41:33.695Z] Markdown report: /home/sri/projects/driftcourt-final/runs/dc-20261223T134031Z-5c5e86/dawn-brief.md
+[2026-12-23T13:41:33.700Z] Deliveries: file=sent, console=sent, discord=sent

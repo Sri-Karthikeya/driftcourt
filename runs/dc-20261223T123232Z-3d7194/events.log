@@ -1,0 +1,5 @@
+[2026-12-23T12:32:33.958Z] DriftCourt started | runId=dc-20261223T123232Z-3d7194 mode=once interval=30000ms namespaces=demo agents=GARUDA/RUDRA/KESHAVA
+[2026-12-23T12:32:34.224Z] GARUDA scan #1: status=UNAVAILABLE resources=0 findings=0 reason=unexpected non-resource URL permission get on /openid/v1/jwks/ in demo
+[2026-12-23T12:32:37.441Z] Dawn Brief saved: /home/sri/projects/driftcourt-final/runs/dc-20261223T123232Z-3d7194/dawn-brief.html
+[2026-12-23T12:32:37.442Z] Markdown report: /home/sri/projects/driftcourt-final/runs/dc-20261223T123232Z-3d7194/dawn-brief.md
+[2026-12-23T12:32:37.443Z] Deliveries: file=sent

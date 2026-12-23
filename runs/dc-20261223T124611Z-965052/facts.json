@@ -1,0 +1,132 @@
+{
+  "protocol": "driftcourt/dawn-brief/v1",
+  "runId": "dc-20261223T124611Z-965052",
+  "overall": "ATTENTION NEEDED",
+  "mode": "once",
+  "startedAt": "2026-12-23T12:46:11.578Z",
+  "endedAt": "2026-12-23T12:46:12.111Z",
+  "elapsedMs": 533,
+  "elapsedHuman": "1s",
+  "stoppedReason": "once",
+  "repository": "/home/sri/projects/demo-manifests",
+  "branch": "main",
+  "commitSha": "c7053f6c0a658ec6fa5c24205d3dae4066dd0ea4",
+  "clusterContext": "driftcourt-observer-ctx",
+  "clusterId": "b5d8ed1f15fb4887875c53d4a11ab07ed6dd6be7938d630155604a1b18341694",
+  "namespaces": [
+    "demo"
+  ],
+  "agentNames": {
+    "observer": "GARUDA",
+    "investigator": "RUDRA",
+    "steward": "KESHAVA"
+  },
+  "counts": {
+    "scans": 1,
+    "cleanScans": 0,
+    "driftScans": 1,
+    "partialScans": 0,
+    "unavailableScans": 0,
+    "findings": 2,
+    "verdicts": 2,
+    "adoptCandidates": 1,
+    "unsafeVerdicts": 0,
+    "controllerManagedVerdicts": 0,
+    "needsHumanVerdicts": 1,
+    "driftReviewVerdicts": 0,
+    "stewardTasks": 0,
+    "readyForReviewPrs": 0
+  },
+  "latestHealth": {
+    "status": "UNKNOWN"
+  },
+  "findings": [
+    {
+      "findingId": "511c6a7bed16397818c2ba971c829867907be172b4d880d859689b369e76a8c0",
+      "version": 1,
+      "resource": "Deployment/demo/web",
+      "fieldPath": "metadata.annotations",
+      "changeClass": "FIELD",
+      "occurrences": 1,
+      "manifestFile": "k8s/web.yaml",
+      "verdict": "NEEDS_HUMAN",
+      "explanation": "Reasoning is unavailable; no deterministic single verdict applies, so human review is required.",
+      "recommendedNextStep": "Review the redacted evidence and record a human decision.",
+      "requiresHumanApproval": true
+    },
+    {
+      "findingId": "ad71f0fddb9f7db64d7a539759a62d870fe6797e88e43128ebd06f9becb53e50",
+      "version": 1,
+      "resource": "Deployment/demo/web",
+      "fieldPath": "spec.replicas",
+      "changeClass": "FIELD",
+      "occurrences": 1,
+      "manifestFile": "k8s/web.yaml",
+      "verdict": "ADOPT_CANDIDATE",
+      "explanation": "Deterministic policy found no blocking violation.",
+      "recommendedNextStep": "Review the finding before any later Git-only proposal.",
+      "requiresHumanApproval": true
+    }
+  ],
+  "gitWork": [],
+  "needsAttention": [
+    "1 finding(s) require human review (NEEDS_HUMAN)."
+  ],
+  "nextMove": "Review the redacted findings in the Decisions section and decide whether to adopt or revert in Git.",
+  "gaps": [],
+  "evidenceVerification": [
+    {
+      "stream": "observations",
+      "valid": true,
+      "count": 1
+    },
+    {
+      "stream": "findings",
+      "valid": true,
+      "count": 2
+    },
+    {
+      "stream": "health",
+      "valid": true,
+      "count": 1
+    },
+    {
+      "stream": "workload",
+      "valid": true,
+      "count": 0
+    },
+    {
+      "stream": "events",
+      "valid": true,
+      "count": 6
+    },
+    {
+      "stream": "verdicts",
+      "valid": true,
+      "count": 2
+    },
+    {
+      "stream": "investigator-events",
+      "valid": true,
+      "count": 6
+    }
+  ],
+  "evidenceValid": true,
+  "deliveries": [
+    {
+      "channel": "file",
+      "status": "sent",
+      "idempotencyKey": "04e1ca96e05fe5ddb1989e37",
+      "messageId": "/home/sri/projects/driftcourt-final/runs/dc-20261223T124611Z-965052/dawn-brief.html",
+      "deliveredAt": "2026-12-23T12:46:13.256Z"
+    }
+  ],
+  "warnings": [
+    "ADOPT_CANDIDATE Deployment/demo/web spec.replicas awaits --enable-keshava or human PR."
+  ],
+  "agentNotes": {
+    "observer": "GARUDA here. I monitored demo on driftcourt-observer-ctx for 1s across 1 scan(s): 0 clean, 1 drift, 0 unavailable. App health was UNKNOWN.",
+    "investigator": "RUDRA here. I evaluated 2 finding(s): 0 controller-managed, 1 adopt candidate(s), 0 drift review, 0 unsafe, 1 needing human review.",
+    "steward": "KESHAVA here. No approved Git-only tasks were executed. Nothing merged, cluster untouched."
+  }
+}

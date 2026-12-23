@@ -1,0 +1,155 @@
+{
+  "protocol": "driftcourt/dawn-brief/v1",
+  "runId": "dc-20261223T134031Z-5c5e86",
+  "overall": "ATTENTION NEEDED",
+  "mode": "once",
+  "startedAt": "2026-12-23T13:40:31.524Z",
+  "endedAt": "2026-12-23T13:41:24.500Z",
+  "elapsedMs": 52976,
+  "elapsedHuman": "53s",
+  "stoppedReason": "once",
+  "repository": "/home/sri/projects/demo-manifests",
+  "branch": "main",
+  "commitSha": "039e2fdace06e030f607a6bcdc0e3984a20f8617",
+  "clusterContext": "driftcourt-observer-ctx",
+  "clusterId": "b5d8ed1f15fb4887875c53d4a11ab07ed6dd6be7938d630155604a1b18341694",
+  "namespaces": [
+    "demo"
+  ],
+  "agentNames": {
+    "observer": "GARUDA",
+    "investigator": "RUDRA",
+    "steward": "KESHAVA"
+  },
+  "counts": {
+    "scans": 1,
+    "cleanScans": 0,
+    "driftScans": 1,
+    "partialScans": 0,
+    "unavailableScans": 0,
+    "findings": 2,
+    "verdicts": 2,
+    "adoptCandidates": 1,
+    "unsafeVerdicts": 0,
+    "controllerManagedVerdicts": 0,
+    "needsHumanVerdicts": 1,
+    "driftReviewVerdicts": 0,
+    "stewardTasks": 1,
+    "readyForReviewPrs": 1
+  },
+  "latestHealth": {
+    "status": "UNKNOWN"
+  },
+  "findings": [
+    {
+      "findingId": "511c6a7bed16397818c2ba971c829867907be172b4d880d859689b369e76a8c0",
+      "version": 1,
+      "resource": "Deployment/demo/web",
+      "fieldPath": "metadata.annotations",
+      "changeClass": "FIELD",
+      "occurrences": 1,
+      "manifestFile": "k8s/web.yaml",
+      "verdict": "NEEDS_HUMAN",
+      "explanation": "Reasoning is unavailable; no deterministic single verdict applies, so human review is required.",
+      "recommendedNextStep": "Review the redacted evidence and record a human decision.",
+      "requiresHumanApproval": true
+    },
+    {
+      "findingId": "ad71f0fddb9f7db64d7a539759a62d870fe6797e88e43128ebd06f9becb53e50",
+      "version": 1,
+      "resource": "Deployment/demo/web",
+      "fieldPath": "spec.replicas",
+      "changeClass": "FIELD",
+      "occurrences": 1,
+      "manifestFile": "k8s/web.yaml",
+      "verdict": "ADOPT_CANDIDATE",
+      "explanation": "Deterministic policy found no blocking violation.",
+      "recommendedNextStep": "Review the finding before any later Git-only proposal.",
+      "requiresHumanApproval": true
+    }
+  ],
+  "gitWork": [
+    {
+      "taskId": "84fc87a1ddd5aed0efce6637db0b637e6c7f84fbb0aef315f65488cf773e3219",
+      "status": "READY_FOR_REVIEW",
+      "branch": "driftcourt/84fc87a1ddd5aed0efce6637db0b637e6c7f84fbb0aef315f65488cf773e3219",
+      "prUrl": "https://github.com/Sri-Karthikeya/demo-manifests/pull/2",
+      "files": [
+        "k8s/web.yaml"
+      ],
+      "sonarStatus": "PASSED",
+      "sonarLink": "https://sonarcloud.io/dashboard?id=Sri-Karthikeya_demo-manifests&pullRequest=2"
+    }
+  ],
+  "needsAttention": [
+    "1 finding(s) require human review (NEEDS_HUMAN)."
+  ],
+  "nextMove": "Review the redacted findings in the Decisions section and decide whether to adopt or revert in Git.",
+  "gaps": [],
+  "evidenceVerification": [
+    {
+      "stream": "observations",
+      "valid": true,
+      "count": 1
+    },
+    {
+      "stream": "findings",
+      "valid": true,
+      "count": 2
+    },
+    {
+      "stream": "health",
+      "valid": true,
+      "count": 1
+    },
+    {
+      "stream": "workload",
+      "valid": true,
+      "count": 0
+    },
+    {
+      "stream": "events",
+      "valid": true,
+      "count": 6
+    },
+    {
+      "stream": "verdicts",
+      "valid": true,
+      "count": 2
+    },
+    {
+      "stream": "investigator-events",
+      "valid": true,
+      "count": 6
+    }
+  ],
+  "evidenceValid": true,
+  "deliveries": [
+    {
+      "channel": "file",
+      "status": "sent",
+      "idempotencyKey": "f779b7a43f08939cd1710afe",
+      "messageId": "/home/sri/projects/driftcourt-final/runs/dc-20261223T134031Z-5c5e86/dawn-brief.html",
+      "deliveredAt": "2026-12-23T13:41:26.861Z"
+    },
+    {
+      "channel": "console",
+      "status": "sent",
+      "idempotencyKey": "edc494862c53f8a18778c548",
+      "deliveredAt": "2026-12-23T13:41:26.861Z"
+    },
+    {
+      "channel": "discord",
+      "status": "sent",
+      "idempotencyKey": "54c40743bf52d85c39756add",
+      "messageId": "1585291266126647318",
+      "deliveredAt": "2026-12-23T13:41:31.758Z"
+    }
+  ],
+  "warnings": [],
+  "agentNotes": {
+    "observer": "GARUDA here. I monitored demo on driftcourt-observer-ctx for 53s across 1 scan(s): 0 clean, 1 drift, 0 unavailable. App health was UNKNOWN.",
+    "investigator": "RUDRA here. I evaluated 2 finding(s): 0 controller-managed, 1 adopt candidate(s), 0 drift review, 0 unsafe, 1 needing human review.",
+    "steward": "KESHAVA here. I processed 1 task(s), with 1 ready for review. Nothing merged, cluster untouched."
+  }
+}

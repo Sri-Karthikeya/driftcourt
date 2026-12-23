@@ -1,0 +1,103 @@
+{
+  "protocol": "driftcourt/dawn-brief/v1",
+  "runId": "dc-20261223T124307Z-57a489",
+  "overall": "PARTIAL",
+  "mode": "once",
+  "startedAt": "2026-12-23T12:43:08.331Z",
+  "endedAt": "2026-12-23T12:43:08.646Z",
+  "elapsedMs": 315,
+  "elapsedHuman": "0s",
+  "stoppedReason": "once",
+  "repository": "/home/sri/projects/demo-manifests",
+  "branch": "main",
+  "commitSha": "c7053f6c0a658ec6fa5c24205d3dae4066dd0ea4",
+  "clusterContext": "driftcourt-observer-ctx",
+  "clusterId": "UNKNOWN",
+  "namespaces": [
+    "demo"
+  ],
+  "agentNames": {
+    "observer": "GARUDA",
+    "investigator": "RUDRA",
+    "steward": "KESHAVA"
+  },
+  "counts": {
+    "scans": 1,
+    "cleanScans": 0,
+    "driftScans": 0,
+    "partialScans": 0,
+    "unavailableScans": 1,
+    "findings": 0,
+    "verdicts": 0,
+    "adoptCandidates": 0,
+    "unsafeVerdicts": 0,
+    "controllerManagedVerdicts": 0,
+    "needsHumanVerdicts": 0,
+    "driftReviewVerdicts": 0,
+    "stewardTasks": 0,
+    "readyForReviewPrs": 0
+  },
+  "latestHealth": {
+    "status": "UNKNOWN"
+  },
+  "findings": [],
+  "gitWork": [],
+  "needsAttention": [
+    "1 scan(s) were UNAVAILABLE (cluster or Git unreachable)."
+  ],
+  "nextMove": "Verify Kubernetes read-only kubeconfig and Git checkout access, then re-run DriftCourt.",
+  "gaps": [],
+  "evidenceVerification": [
+    {
+      "stream": "observations",
+      "valid": true,
+      "count": 1
+    },
+    {
+      "stream": "findings",
+      "valid": true,
+      "count": 0
+    },
+    {
+      "stream": "health",
+      "valid": true,
+      "count": 0
+    },
+    {
+      "stream": "workload",
+      "valid": true,
+      "count": 0
+    },
+    {
+      "stream": "events",
+      "valid": true,
+      "count": 1
+    },
+    {
+      "stream": "verdicts",
+      "valid": true,
+      "count": 0
+    },
+    {
+      "stream": "investigator-events",
+      "valid": true,
+      "count": 1
+    }
+  ],
+  "evidenceValid": true,
+  "deliveries": [
+    {
+      "channel": "file",
+      "status": "sent",
+      "idempotencyKey": "ded05088a716d6c1d45c4d15",
+      "messageId": "/home/sri/projects/driftcourt-final/runs/dc-20261223T124307Z-57a489/dawn-brief.html",
+      "deliveredAt": "2026-12-23T12:43:10.145Z"
+    }
+  ],
+  "warnings": [],
+  "agentNotes": {
+    "observer": "GARUDA here. I monitored demo on driftcourt-observer-ctx for 0s across 1 scan(s): 0 clean, 0 drift, 1 unavailable. App health was UNKNOWN.",
+    "investigator": "RUDRA here. I evaluated 0 finding(s): 0 controller-managed, 0 adopt candidate(s), 0 drift review, 0 unsafe, 0 needing human review.",
+    "steward": "KESHAVA here. No approved Git-only tasks were executed. Nothing merged, cluster untouched."
+  }
+}

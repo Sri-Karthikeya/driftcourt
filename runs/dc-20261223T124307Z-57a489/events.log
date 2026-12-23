@@ -1,0 +1,5 @@
+[2026-12-23T12:43:08.332Z] DriftCourt started | runId=dc-20261223T124307Z-57a489 mode=once interval=30000ms namespaces=demo agents=GARUDA/RUDRA/KESHAVA
+[2026-12-23T12:43:08.588Z] GARUDA scan #1: status=UNAVAILABLE resources=0 findings=0 reason=unexpected Kubernetes permission get,list,watch on certificates.k8s.io/clustertrustbundles in demo
+[2026-12-23T12:43:11.354Z] Dawn Brief saved: /home/sri/projects/driftcourt-final/runs/dc-20261223T124307Z-57a489/dawn-brief.html
+[2026-12-23T12:43:11.355Z] Markdown report: /home/sri/projects/driftcourt-final/runs/dc-20261223T124307Z-57a489/dawn-brief.md
+[2026-12-23T12:43:11.356Z] Deliveries: file=sent

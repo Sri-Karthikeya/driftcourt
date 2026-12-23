@@ -1,0 +1,25 @@
+[2026-12-23T13:08:35.210Z] DriftCourt started | runId=dc-20261223T130835Z-ba314e mode=finite duration=20m interval=60000ms namespaces=demo agents=GARUDA/RUDRA/KESHAVA
+[2026-12-23T13:08:35.752Z] GARUDA scan #1: status=DRIFT resources=2 findings=2
+[2026-12-23T13:08:35.785Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T13:08:35.814Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T13:08:35.825Z] KESHAVA starting task 84fc87a1ddd5 on k8s/web.yaml
+[2026-12-23T13:24:02.711Z] KESHAVA task 84fc87a1ddd5 => DRAFT_PENDING (bounded Sonar gate wait expired) https://github.com/Sri-Karthikeya/demo-manifests/pull/1
+[2026-12-23T13:25:04.668Z] GARUDA scan #2: status=DRIFT resources=2 findings=2
+[2026-12-23T13:25:04.678Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T13:25:04.679Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T13:26:06.570Z] GARUDA scan #3: status=DRIFT resources=2 findings=2
+[2026-12-23T13:26:06.578Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T13:26:06.579Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T13:27:07.686Z] GARUDA scan #4: status=DRIFT resources=2 findings=2
+[2026-12-23T13:27:07.694Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T13:27:07.696Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T13:28:09.415Z] GARUDA scan #5: status=DRIFT resources=2 findings=2
+[2026-12-23T13:28:09.424Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T13:28:09.425Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T13:28:36.451Z] GARUDA scan #6: status=DRIFT resources=2 findings=2
+[2026-12-23T13:28:36.463Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T13:28:36.464Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T13:28:36.509Z] Finite duration reached; finalizing Dawn Brief...
+[2026-12-23T13:28:47.269Z] Dawn Brief saved: /home/sri/projects/driftcourt-final/runs/dc-20261223T130835Z-ba314e/dawn-brief.html
+[2026-12-23T13:28:47.271Z] Markdown report: /home/sri/projects/driftcourt-final/runs/dc-20261223T130835Z-ba314e/dawn-brief.md
+[2026-12-23T13:28:47.272Z] Deliveries: file=sent, console=sent, discord=sent

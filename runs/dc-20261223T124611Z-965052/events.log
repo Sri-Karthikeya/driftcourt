@@ -1,0 +1,7 @@
+[2026-12-23T12:46:11.580Z] DriftCourt started | runId=dc-20261223T124611Z-965052 mode=once interval=30000ms namespaces=demo agents=GARUDA/RUDRA/KESHAVA
+[2026-12-23T12:46:12.024Z] GARUDA scan #1: status=DRIFT resources=2 findings=2
+[2026-12-23T12:46:12.055Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T12:46:12.071Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T12:46:14.322Z] Dawn Brief saved: /home/sri/projects/driftcourt-final/runs/dc-20261223T124611Z-965052/dawn-brief.html
+[2026-12-23T12:46:14.323Z] Markdown report: /home/sri/projects/driftcourt-final/runs/dc-20261223T124611Z-965052/dawn-brief.md
+[2026-12-23T12:46:14.324Z] Deliveries: file=sent

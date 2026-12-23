@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>DriftCourt Dawn Brief — dc-20261223T124307Z-57a489</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 2rem; background: #0f172a; color: #e2e8f0; line-height: 1.5; }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  h1 { margin: 0 0 .25rem; font-size: 1.8rem; }
+  .meta { color: #94a3b8; font-size: .9rem; margin-bottom: 1rem; }
+  .badge { display: inline-block; padding: .25rem .75rem; border-radius: 999px; font-weight: 700; font-size: .85rem; background: #d97706; color: #fff; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1.1rem 1.25rem; margin-top: 1rem; }
+  h2 { margin: 0 0 .6rem; font-size: 1.15rem; color: #f8fafc; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #334155; vertical-align: top; }
+  code { background: #0f172a; padding: .1rem .35rem; border-radius: 4px; font-size: .85em; }
+  a { color: #38bdf8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DriftCourt — The Dawn Brief</h1>
+  <div class="meta">Repo: <code>/home/sri/projects/demo-manifests</code> (main @ <code>c7053f6c0a65</code>) · Cluster: <code>driftcourt-observer-ctx</code> · Namespaces: demo · Shift: 0s · Run: <code>dc-20261223T124307Z-57a489</code></div>
+  <span class="badge">PARTIAL</span>
+  <div class="card"><h2>The quick read</h2><ul><li>GARUDA here. I monitored demo on driftcourt-observer-ctx for 0s across 1 scan(s): 0 clean, 0 drift, 1 unavailable. App health was UNKNOWN.</li><li>RUDRA here. I evaluated 0 finding(s): 0 controller-managed, 0 adopt candidate(s), 0 drift review, 0 unsafe, 0 needing human review.</li><li>KESHAVA here. No approved Git-only tasks were executed. Nothing merged, cluster untouched.</li></ul></div>
+  <div class="card"><h2>What the crew saw</h2><p>Scans: <strong>1</strong> (0 clean, 0 drift, 0 partial, 1 unavailable) · App health: <strong>UNKNOWN</strong> · Gaps: None</p></div>
+  <div class="card"><h2>Decisions</h2><p>No drift findings recorded during this shift.</p></div>
+  <div class="card"><h2>Git work</h2><p>No Git-only PR tasks were executed. Nothing merged, cluster untouched.</p></div>
+  <div class="card"><h2>Needs your attention</h2><ul><li>1 scan(s) were UNAVAILABLE (cluster or Git unreachable).</li></ul></div>
+  <div class="card"><h2>Next move</h2><p>Verify Kubernetes read-only kubeconfig and Git checkout access, then re-run DriftCourt.</p></div>
+  <div class="card"><h2>Evidence &amp; delivery</h2><p>Hash-chain integrity: <strong>VALID</strong></p><p>file: sent</p></div>
+</div>
+<section><h2>Voice notes</h2><p><strong>GARUDA</strong><br><audio controls src="voice-observer.ogg"></audio><br>Hey, quick and calm. GARUDA here, your observer. I logged 1 scan across demo. Clean scans: 0. Scans with drift: 0. Partial: 0. Unavailable: 1. Latest app health reads UNKNOWN. I only read the cluster and never changed a thing. The full receipts are in the written report, so peek there before you call it a night.</p><p><strong>RUDRA</strong><br><audio controls src="voice-investigator.ogg"></audio><br>Straight up. RUDRA here, your investigator. I recorded 0 verdicts on the findings. Ready to adopt: 0. Unsafe: 0. Controller managed: 0. Drift to review: 0. Waiting on a human: 0. Overall the shift reads PARTIAL. Unsafe stuff stays blocked, no matter how anyone asks. Check the written report for the why behind each call.</p><p><strong>KESHAVA</strong><br><audio controls src="voice-steward.ogg"></audio><br>Yo, easy one. KESHAVA here, your steward. I handled 0 Git tasks. Pull requests ready for review: 0. Nothing gets merged by me, and nothing in the cluster gets touched. A task only counts as ready when the checks and the quality gate both pass. Your next move: Verify Kubernetes read-only kubeconfig and Git checkout access, then re-run DriftCourt. Open the written report for links, files and anything still blocked.</p></section></body>
+</html>

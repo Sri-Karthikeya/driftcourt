@@ -1,0 +1,14 @@
+[2026-12-23T14:04:26.082Z] DriftCourt started | runId=dc-20261223T140425Z-3a4d29 mode=finite duration=2m interval=60000ms namespaces=demo agents=GARUDA/RUDRA/KESHAVA
+[2026-12-23T14:04:26.571Z] GARUDA scan #1: status=DRIFT resources=2 findings=2
+[2026-12-23T14:04:26.608Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T14:04:26.622Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T14:05:28.804Z] GARUDA scan #2: status=DRIFT resources=2 findings=2
+[2026-12-23T14:05:28.817Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T14:05:28.818Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T14:06:28.299Z] GARUDA scan #3: status=DRIFT resources=2 findings=2
+[2026-12-23T14:06:28.311Z] RUDRA verdict: Deployment/demo/web metadata.annotations => NEEDS_HUMAN
+[2026-12-23T14:06:28.312Z] RUDRA verdict: Deployment/demo/web spec.replicas => ADOPT_CANDIDATE
+[2026-12-23T14:06:28.367Z] Finite duration reached; finalizing Dawn Brief...
+[2026-12-23T14:06:34.738Z] Dawn Brief saved: /home/sri/projects/driftcourt-final/runs/dc-20261223T140425Z-3a4d29/dawn-brief.html
+[2026-12-23T14:06:34.739Z] Markdown report: /home/sri/projects/driftcourt-final/runs/dc-20261223T140425Z-3a4d29/dawn-brief.md
+[2026-12-23T14:06:34.740Z] Deliveries: file=sent, console=sent, discord=sent
