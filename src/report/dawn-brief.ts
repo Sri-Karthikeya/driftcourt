@@ -199,18 +199,20 @@ export function buildDawnBrief(input: DawnBriefInput): { facts: DawnBriefFacts; 
   const clusterId = input.clusterId ?? lastObs?.clusterId ?? "UNKNOWN";
 
   const nextMove = unsafeVerdicts > 0
-    ? "Review the UNSAFE policy violation(s) before making any Git or cluster changes."
+    ? "Check the UNSAFE violation(s) first, before you change anything in Git or the cluster."
     : needsHumanVerdicts > 0 || driftReviewVerdicts > 0
-      ? "Review the redacted findings in the Decisions section and decide whether to adopt or revert in Git."
+      ? "Peep the findings in the Decisions section and pick: adopt it or revert it in Git."
       : unavailableScans > 0
-        ? "Verify Kubernetes read-only kubeconfig and Git checkout access, then re-run DriftCourt."
+        ? "Check your read-only kubeconfig and Git checkout access, then run DriftCourt again."
         : readyForReviewPrs > 0
-          ? "Inspect and review the draft PR(s) listed in Git work; nothing was merged automatically."
-          : "No action needed — cluster matched desired Git state during the shift.";
+          ? "Go review the draft PR(s) in Git work. Nothing got auto-merged."
+          : overall === "PARTIAL"
+            ? "No drift flagged, but the check was incomplete. Look at the gaps and run it again."
+            : "Nothing to do, cluster matched Git the whole shift. We love to see it.";
 
-  const observerNote = `${input.agentNames.observer} here. I monitored ${input.namespaces.join(", ")} on ${input.clusterContext} for ${elapsedHuman} across ${input.observations.length} scan(s): ${cleanScans} clean, ${driftScans} drift, ${unavailableScans} unavailable. App health was ${latestHealth.status}.`;
-  const investigatorNote = `${input.agentNames.investigator} here. I evaluated ${input.verdicts.length} finding(s): ${controllerManagedVerdicts} controller-managed, ${adoptCandidates} adopt candidate(s), ${driftReviewVerdicts} drift review, ${unsafeVerdicts} unsafe, ${needsHumanVerdicts} needing human review.`;
-  const stewardNote = `${input.agentNames.steward} here. ${input.stewardOutcomes.length === 0 ? "No approved Git-only tasks were executed." : `I processed ${input.stewardOutcomes.length} task(s), with ${readyForReviewPrs} ready for review.`} Nothing merged, cluster untouched.`;
+  const observerNote = `👀 ${input.agentNames.observer}: watched ${input.namespaces.join(", ")} on ${input.clusterContext} for ${elapsedHuman}. ${input.observations.length} scan(s): ${cleanScans} clean, ${driftScans} drift, ${partialScans} partial, ${unavailableScans} unavailable. App health is giving ${latestHealth.status}.`;
+  const investigatorNote = `🕵️ ${input.agentNames.investigator}: judged ${input.verdicts.length} finding(s), no cap. ${controllerManagedVerdicts} controller-managed, ${adoptCandidates} adopt candidate(s), ${driftReviewVerdicts} drift review, ${unsafeVerdicts} unsafe, ${needsHumanVerdicts} need a human.`;
+  const stewardNote = `🧹 ${input.agentNames.steward}: ${input.stewardOutcomes.length === 0 ? "no approved Git tasks ran." : `ran ${input.stewardOutcomes.length} task(s), ${readyForReviewPrs} ready for review.`} Nothing merged, cluster untouched.`;
 
   const warnings = [
     ...(input.warnings ?? []).map((w) => redact(w)),
@@ -288,24 +290,24 @@ export async function writeDawnBrief(outputDir: string, input: DawnBriefInput): 
 
 function renderMarkdown(f: DawnBriefFacts): string {
   const lines: string[] = [
-    "# DriftCourt — The Dawn Brief",
+    "# DriftCourt — The Dawn Brief ☀️",
     "",
     `Repo: \`${f.repository}\` · branch \`${f.branch}\` · commit \`${f.commitSha.slice(0, 12)}\` | Shift: ${f.startedAt} → ${f.endedAt} (${f.elapsedHuman}) | Cluster: \`${f.clusterContext}\` · namespaces: ${f.namespaces.join(", ")} | Run ID: \`${f.runId}\``,
     "",
     `**Overall: ${f.overall}**`,
     "",
-    "## The quick read",
+    "## TL;DR bestie ⚡",
     `- ${f.agentNotes.observer}`,
     `- ${f.agentNotes.investigator}`,
     `- ${f.agentNotes.steward}`,
     "",
-    "## What the crew saw",
+    "## What the squad saw 👀",
     `- Scans: ${f.counts.scans} total (${f.counts.cleanScans} clean, ${f.counts.driftScans} drift, ${f.counts.partialScans} partial, ${f.counts.unavailableScans} unavailable)`,
     `- Latest app health: ${f.latestHealth.status}${f.latestHealth.latencyMs !== undefined ? ` (${f.latestHealth.latencyMs}ms)` : ""}`,
     ...(f.latestWorkload ? [`- Workloads: ${f.latestWorkload.podCount} pod(s), ${f.latestWorkload.restartCount} restart(s)`] : []),
     `- Gaps: ${f.gaps.length === 0 ? "None" : f.gaps.join("; ")}`,
     "",
-    "## Decisions",
+    "## Decisions (the verdict tea ☕)",
   ];
 
   if (f.findings.length === 0) {
@@ -316,7 +318,7 @@ function renderMarkdown(f: DawnBriefFacts): string {
     }
   }
 
-  lines.push("", "## Git work");
+  lines.push("", "## Git work 🛠️");
   if (f.gitWork.length === 0) {
     lines.push("No Git-only PR tasks were executed. Nothing merged, cluster untouched.");
   } else {
@@ -325,11 +327,11 @@ function renderMarkdown(f: DawnBriefFacts): string {
     }
   }
 
-  lines.push("", "## Needs your attention");
-  if (f.needsAttention.length === 0) lines.push("None.");
+  lines.push("", "## Red flags 🚩");
+  if (f.needsAttention.length === 0) lines.push("None, we're chillin.");
   else for (const item of f.needsAttention) lines.push(`- ${item}`);
 
-  lines.push("", "## Next move", f.nextMove, "", "## Disclosure");
+  lines.push("", "## Your move 👉", f.nextMove, "", "## Fine print");
   lines.push(`- Mode: ${f.mode}${f.requestedDuration ? ` (${f.requestedDuration})` : ""}, stopped reason: ${f.stoppedReason}`);
   lines.push(`- Agents: observer=${f.agentNames.observer}, investigator=${f.agentNames.investigator}, steward=${f.agentNames.steward}`);
   lines.push(`- Cluster ID: \`${f.clusterId}\``);
@@ -338,7 +340,7 @@ function renderMarkdown(f: DawnBriefFacts): string {
     for (const w of f.warnings.slice(0, 10)) lines.push(`  - ${w}`);
   }
 
-  lines.push("", "## Evidence & delivery");
+  lines.push("", "## Receipts 🧾");
   lines.push(`- Hash-chain integrity: **${f.evidenceValid ? "VALID" : "INVALID"}** (${f.evidenceVerification.map((e) => `${e.stream}:${e.valid ? "ok" : "fail"}(${e.count})`).join(", ")})`);
   if (f.deliveries.length === 0) {
     lines.push("- Deliveries: local files only (no external channel receipts recorded yet).");
@@ -390,12 +392,12 @@ function renderHtml(f: DawnBriefFacts): string {
   <h1>DriftCourt — The Dawn Brief</h1>
   <div class="meta">Repo: <code>${escapeHtml(f.repository)}</code> (${escapeHtml(f.branch)} @ <code>${escapeHtml(f.commitSha.slice(0, 12))}</code>) · Cluster: <code>${escapeHtml(f.clusterContext)}</code> · Namespaces: ${escapeHtml(f.namespaces.join(", "))} · Shift: ${escapeHtml(f.elapsedHuman)} · Run: <code>${escapeHtml(f.runId)}</code></div>
   <span class="badge">${escapeHtml(f.overall)}</span>
-  <div class="card"><h2>The quick read</h2><ul><li>${escapeHtml(f.agentNotes.observer)}</li><li>${escapeHtml(f.agentNotes.investigator)}</li><li>${escapeHtml(f.agentNotes.steward)}</li></ul></div>
-  <div class="card"><h2>What the crew saw</h2><p>Scans: <strong>${f.counts.scans}</strong> (${f.counts.cleanScans} clean, ${f.counts.driftScans} drift, ${f.counts.partialScans} partial, ${f.counts.unavailableScans} unavailable) · App health: <strong>${escapeHtml(f.latestHealth.status)}</strong> · Gaps: ${f.gaps.length === 0 ? "None" : escapeHtml(f.gaps.join("; "))}</p></div>
+  <div class="card"><h2>TL;DR bestie ⚡</h2><ul><li>${escapeHtml(f.agentNotes.observer)}</li><li>${escapeHtml(f.agentNotes.investigator)}</li><li>${escapeHtml(f.agentNotes.steward)}</li></ul></div>
+  <div class="card"><h2>What the squad saw 👀</h2><p>Scans: <strong>${f.counts.scans}</strong> (${f.counts.cleanScans} clean, ${f.counts.driftScans} drift, ${f.counts.partialScans} partial, ${f.counts.unavailableScans} unavailable) · App health: <strong>${escapeHtml(f.latestHealth.status)}</strong> · Gaps: ${f.gaps.length === 0 ? "None" : escapeHtml(f.gaps.join("; "))}</p></div>
   <div class="card"><h2>Decisions</h2>${findingsRows}</div>
   <div class="card"><h2>Git work</h2>${gitRows}</div>
-  <div class="card"><h2>Needs your attention</h2>${f.needsAttention.length === 0 ? "<p>None.</p>" : `<ul>${f.needsAttention.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>`}</div>
-  <div class="card"><h2>Next move</h2><p>${escapeHtml(f.nextMove)}</p></div>
+  <div class="card"><h2>Red flags 🚩</h2>${f.needsAttention.length === 0 ? "<p>None.</p>" : `<ul>${f.needsAttention.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>`}</div>
+  <div class="card"><h2>Your move 👉</h2><p>${escapeHtml(f.nextMove)}</p></div>
   <div class="card"><h2>Evidence &amp; delivery</h2><p>Hash-chain integrity: <strong>${f.evidenceValid ? "VALID" : "INVALID"}</strong></p><p>${f.deliveries.length === 0 ? "Local files saved." : f.deliveries.map((d) => `${escapeHtml(d.channel)}: ${escapeHtml(d.status)}`).join(" · ")}</p></div>
 </div>
 </body>
@@ -413,3 +415,18 @@ function formatElapsed(ms: number): string {
 }
 
 function escapeVoice(text: string): string { return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"); }
+
+/** Short Gen Z chat message used by Telegram and Discord. */
+export function chatReport(f: DawnBriefFacts, limit: number): string {
+  const vibe = { HEALTHY: "✅ we're so back", PARTIAL: "🟡 kinda mid, check incomplete", "ATTENTION NEEDED": "🚨 not the vibe" }[f.overall];
+  const head = [greeting(new Date().getHours()), `☀️ DriftCourt Dawn Brief: ${f.overall} ${vibe}`, `👉 Your move: ${f.nextMove}`];
+  const flags = f.needsAttention.length ? ["🚩 Red flags", ...f.needsAttention.map((item) => `• ${item}`)] : ["🚩 Red flags: none"];
+  return [...head, "", f.agentNotes.observer, "", f.agentNotes.investigator, "", f.agentNotes.steward, "", ...flags, "", `Run ${f.runId} · ${f.elapsedHuman}`].join("\n").slice(0, limit);
+}
+
+function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return "Good morning bestie 🌅";
+  if (hour >= 12 && hour < 17) return "Good afternoon fam 😎";
+  if (hour >= 17 && hour < 21) return "Good evening legends 🌆";
+  return "Up late? Good night shift, fam 🌙";
+}

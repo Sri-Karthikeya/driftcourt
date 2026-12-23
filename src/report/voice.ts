@@ -1,5 +1,6 @@
 import { execFile as execFileCallback } from "node:child_process";
-import { rm, writeFile } from "node:fs/promises";
+import { access, rm, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { AgentId, AgentProfiles } from "../profiles.js";
@@ -17,7 +18,9 @@ export interface VoiceNote {
 }
 
 const ESPEAK_VOICES: Record<AgentId, string> = { observer: "en-us", investigator: "en-gb", steward: "en-gb-scotland" };
-const OPENERS: Record<string, string> = { calm: "Hey, quick and calm.", blunt: "Straight up.", relaxed: "Yo, easy one." };
+// Three different neural voices (download them with scripts/setup-voices.sh).
+const PIPER_VOICES: Record<AgentId, string> = { observer: "en_US-amy-medium", investigator: "en_GB-alan-medium", steward: "en_US-ryan-high" };
+const OPENERS: Record<string, string> = { calm: "Heyyy bestie, soft check in.", blunt: "Okay, no cap.", relaxed: "Yo yo, chill update." };
 const DEFAULT_PERSONA: Record<AgentId, string> = { observer: "calm", investigator: "blunt", steward: "relaxed" };
 const count = (value: number, word: string): string => `${value} ${word}${value === 1 ? "" : "s"}`;
 
@@ -30,16 +33,17 @@ export function voiceScripts(facts: DawnBriefFacts, profiles: AgentProfiles = {}
     return `${opener} ${facts.agentNames[id]} here, your ${role}.`;
   };
   return {
-    observer: `${intro("observer", "observer")} I logged ${count(c.scans, "scan")} across ${facts.namespaces.join(" and ")}. Clean scans: ${c.cleanScans}. Scans with drift: ${c.driftScans}. Partial: ${c.partialScans}. Unavailable: ${c.unavailableScans}. Latest app health reads ${facts.latestHealth.status}. I only read the cluster and never changed a thing. The full receipts are in the written report, so peek there before you call it a night.`,
-    investigator: `${intro("investigator", "investigator")} I recorded ${count(c.verdicts, "verdict")} on the findings. Ready to adopt: ${c.adoptCandidates}. Unsafe: ${c.unsafeVerdicts}. Controller managed: ${c.controllerManagedVerdicts}. Drift to review: ${c.driftReviewVerdicts}. Waiting on a human: ${c.needsHumanVerdicts}. Overall the shift reads ${facts.overall}. Unsafe stuff stays blocked, no matter how anyone asks. Check the written report for the why behind each call.`,
-    steward: `${intro("steward", "steward")} I handled ${count(c.stewardTasks, "Git task")}. Pull requests ready for review: ${c.readyForReviewPrs}. Nothing gets merged by me, and nothing in the cluster gets touched. A task only counts as ready when the checks and the quality gate both pass. Your next move: ${facts.nextMove} Open the written report for links, files and anything still blocked.`,
+    observer: `${intro("observer", "observer")} I did ${count(c.scans, "scan")} on ${facts.namespaces.join(" and ")}. Clean: ${c.cleanScans}. Drift: ${c.driftScans}. Partial: ${c.partialScans}. Unavailable: ${c.unavailableScans}. App health is giving ${facts.latestHealth.status}. I only looked, I touched nothing. Receipts are in the written report.`,
+    investigator: `${intro("investigator", "investigator")} I dropped ${count(c.verdicts, "verdict")}. Ready to adopt: ${c.adoptCandidates}. Unsafe: ${c.unsafeVerdicts}. Controller managed: ${c.controllerManagedVerdicts}. Drift to review: ${c.driftReviewVerdicts}. Needs a human: ${c.needsHumanVerdicts}. Overall vibe: ${facts.overall}. Unsafe stuff stays blocked, period.`,
+    steward: `${intro("steward", "steward")} I handled ${count(c.stewardTasks, "Git task")}. Pull requests ready for review: ${c.readyForReviewPrs}. I merge nothing and the cluster stays untouched. Your next move: ${facts.nextMove}`,
   };
 }
 
 /** Writes a script per agent, plus OGG audio when a speech engine is installed. */
 export async function writeVoiceNotes(outputDir: string, facts: DawnBriefFacts, profiles: AgentProfiles = {}, env: NodeJS.ProcessEnv = process.env): Promise<readonly VoiceNote[]> {
   const scripts = voiceScripts(facts, profiles);
-  const engine = env.DRIFTCOURT_TTS ?? "espeak";
+  const engine = env.DRIFTCOURT_TTS ?? "auto";
+  const voiceDir = env.DRIFTCOURT_VOICE_DIR ?? join(homedir(), ".driftcourt", "voices");
   const models = (env.DRIFTCOURT_PIPER_MODELS ?? "").split(",").filter(Boolean);
   const notes: VoiceNote[] = [];
   for (const [index, id] of (["observer", "investigator", "steward"] as const).entries()) {
@@ -50,14 +54,17 @@ export async function writeVoiceNotes(outputDir: string, facts: DawnBriefFacts, 
     const audioPath = join(outputDir, `voice-${id}.ogg`);
     try {
       if (engine === "off") throw new Error("audio is switched off");
-      if (engine === "piper") {
-        const model = profiles[id]?.voice ?? models[index];
-        if (!model) throw new Error("no piper voice model is configured");
-        const run = execFile("piper", ["--model", model, "--output_file", wav], { timeout: 120_000 });
+      const custom = profiles[id]?.voice;
+      const model = custom?.endsWith(".onnx") ? custom : models[index] ?? join(voiceDir, `${PIPER_VOICES[id]}.onnx`);
+      const usePiper = engine === "piper" || (engine === "auto" && await access(model).then(() => true, () => false));
+      if (usePiper) {
+        const run = execFile("piper", ["-m", model, "-f", wav], { timeout: 120_000 });
         run.child.stdin?.end(scripts[id]);
         await run;
       } else {
-        await execFile("espeak-ng", ["-v", profiles[id]?.voice ?? ESPEAK_VOICES[id], "-s", "160", "-w", wav, "-f", textPath], { timeout: 120_000 });
+        console.warn(`Piper voice not found for ${id}, using the robotic espeak voice. Run scripts/setup-voices.sh.`);
+        const espeakVoice = custom && !custom.endsWith(".onnx") ? custom : ESPEAK_VOICES[id];
+        await execFile("espeak-ng", ["-v", espeakVoice, "-s", "160", "-w", wav, "-f", textPath], { timeout: 120_000 });
       }
       await execFile("ffmpeg", ["-y", "-loglevel", "error", "-i", wav, "-c:a", "libopus", audioPath], { timeout: 120_000 });
       notes.push({ ...note, audioPath });

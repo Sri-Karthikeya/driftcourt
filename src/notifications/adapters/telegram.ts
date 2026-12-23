@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { createRedactor } from "../../security.js";
-import type { DeliveryReceiptSummary, GeneratedDawnBrief } from "../../report/dawn-brief.js";
+import { chatReport, type DeliveryReceiptSummary, type GeneratedDawnBrief } from "../../report/dawn-brief.js";
 import type { NotificationAdapter } from "../types.js";
 
 export const telegramAdapter: NotificationAdapter = {
@@ -24,17 +24,7 @@ export const telegramAdapter: NotificationAdapter = {
     if (!validation.ok) {
       return { channel: "telegram", status: "skipped", idempotencyKey: ctx.idempotencyKey, error: validation.reason ?? "invalid config", deliveredAt: new Date().toISOString() };
     }
-    const f = brief.facts;
-    const text = [
-      `DriftCourt — The Dawn Brief (${f.overall})`,
-      `Run: ${f.runId} | Cluster: ${f.clusterContext} | Elapsed: ${f.elapsedHuman}`,
-      "",
-      f.agentNotes.observer,
-      f.agentNotes.investigator,
-      f.agentNotes.steward,
-      "",
-      `Next move: ${f.nextMove}`,
-    ].join("\n").slice(0, 4000);
+    const text = chatReport(brief.facts, 4000);
 
     try {
       const msgResp = await fetch(`${apiBase}/bot${token}/sendMessage`, {
@@ -47,16 +37,6 @@ export const telegramAdapter: NotificationAdapter = {
         return { channel: "telegram", status: "failed", idempotencyKey: ctx.idempotencyKey, error: `sendMessage HTTP ${msgResp.status}`, deliveredAt: new Date().toISOString() };
       }
       const msgJson = await msgResp.json().catch(() => ({})) as { result?: { message_id?: number } };
-      const htmlBytes = await readFile(brief.htmlPath);
-      const form = new FormData();
-      form.append("chat_id", chatId);
-      form.append("document", new Blob([htmlBytes], { type: "text/html" }), "dawn-brief.html");
-      form.append("caption", `DriftCourt Dawn Brief (${f.runId})`);
-      await fetch(`${apiBase}/bot${token}/sendDocument`, {
-        method: "POST",
-        body: form,
-        signal: AbortSignal.timeout(ctx.timeoutMs ?? 15_000),
-      }).catch(() => undefined);
       const missed: string[] = [];
       for (const note of brief.voiceNotes ?? []) {
         if (!note.audioPath) continue;
