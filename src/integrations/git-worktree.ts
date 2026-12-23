@@ -90,7 +90,7 @@ export class GitWorktreeManager {
         index += 1;
       }
     }
-    return [...new Set(files)].sort();
+    return [...new Set(files)].sort((a, b) => Number(a > b) - Number(a < b));
   }
 
   async diff(worktree: TaskWorktree): Promise<string> {

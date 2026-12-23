@@ -418,7 +418,7 @@ async function readChangedFiles(workspace: string): Promise<string[]> {
       index += 1;
     }
   }
-  return [...new Set(files)].sort();
+  return [...new Set(files)].sort((a, b) => Number(a > b) - Number(a < b));
 }
 async function readDiff(workspace: string): Promise<string> {
   const { stdout: tracked } = await execFile("git", ["-C", workspace, "diff", "--no-ext-diff", "--binary", "HEAD", "--"], { encoding: "utf8", timeout: 10_000, maxBuffer: 8 * 1024 * 1024 });

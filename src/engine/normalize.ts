@@ -69,12 +69,12 @@ function compare(desired: unknown, live: unknown, path: string, hpaOwnsReplicas:
   const wantedRecord = record(desired);
   const liveRecord = record(live);
   if (wantedRecord && liveRecord) {
-    for (const key of Object.keys(wantedRecord).sort()) {
+    for (const key of Object.keys(wantedRecord).sort((a, b) => Number(a > b) - Number(a < b))) {
       const nextPath = path ? `${path}.${key}` : key;
       if (!(key in liveRecord)) out.push(delta(resource, nextPath, "FIELD", wantedRecord[key], undefined));
       else compare(wantedRecord[key], liveRecord[key], nextPath, hpaOwnsReplicas, resource, out);
     }
-    for (const key of Object.keys(liveRecord).sort()) {
+    for (const key of Object.keys(liveRecord).sort((a, b) => Number(a > b) - Number(a < b))) {
       if (key in wantedRecord) continue;
       const nextPath = path ? `${path}.${key}` : key;
       if (shouldFlagLiveOnly(nextPath, key, hpaOwnsReplicas, liveRecord[key])) out.push(delta(resource, nextPath, "FIELD", undefined, liveRecord[key]));

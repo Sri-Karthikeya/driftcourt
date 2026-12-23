@@ -192,7 +192,7 @@ function changedLeafPaths(before: unknown, after: unknown, path = ""): string[] 
   const right = record(after);
   if (left && right) {
     const output: string[] = [];
-    for (const key of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()) output.push(...changedLeafPaths(left[key], right[key], path ? `${path}.${key}` : key));
+    for (const key of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort((a, b) => Number(a > b) - Number(a < b))) output.push(...changedLeafPaths(left[key], right[key], path ? `${path}.${key}` : key));
     return output;
   }
   return [path];
