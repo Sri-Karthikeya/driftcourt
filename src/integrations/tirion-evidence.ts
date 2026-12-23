@@ -82,7 +82,7 @@ function rulePath(pattern: string): string | undefined {
   const value = pattern.replace(/^(?:file|dir):/, "");
   if (!isAbsolute(value)) return undefined;
   const wildcard = value.search(/[?*[]/);
-  return resolve(wildcard < 0 ? value : value.slice(0, wildcard).replace(/[^/]*$/, ""));
+  return resolve(wildcard < 0 ? value : value.slice(0, value.lastIndexOf("/", wildcard) + 1));
 }
 function object(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;

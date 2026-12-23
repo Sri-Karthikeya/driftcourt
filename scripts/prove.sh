@@ -22,7 +22,7 @@ step "recovery tests" npm run test:recovery
 step "package" npm pack
 step "install package" npm install -g --prefix "$work/prefix" ./driftcourt-*.tgz
 step "installed CLI runs" "$work/prefix/bin/driftcourt" --help
-if [ "${1:-}" = "--channels" ]; then
+if [[ "${1:-}" = "--channels" ]]; then
   step "live channel test" "$work/prefix/bin/driftcourt" channels test --notify "${2:-discord,telegram}"
 fi
 echo "Log: $log"

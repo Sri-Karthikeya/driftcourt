@@ -17,7 +17,8 @@ export const telegramAdapter: NotificationAdapter = {
   async send(brief: GeneratedDawnBrief, env, ctx): Promise<DeliveryReceiptSummary> {
     const token = env.DRIFTCOURT_TELEGRAM_BOT_TOKEN?.trim() ?? "";
     const chatId = env.DRIFTCOURT_TELEGRAM_CHAT_ID?.trim() ?? "";
-    const apiBase = (env.DRIFTCOURT_TELEGRAM_API_BASE?.trim() || "https://api.telegram.org").replace(/\/+$/, "");
+    let apiBase = env.DRIFTCOURT_TELEGRAM_API_BASE?.trim() || "https://api.telegram.org";
+    while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
     const redact = createRedactor([token].filter(Boolean));
     const validation = this.validate(env);
     if (!validation.ok) {
